@@ -64,10 +64,11 @@ bunx tsc -p .
 
 Banter has one version, `version` in the root `package.json`, numbered with [semantic versioning](https://semver.org): the patch number for fixes, the minor number for features and for anything a person updating should read about first; it stays below 1.0. The dsh plugin's package carries the same version.
 
-To release, set the new version in the root `package.json`, rename the **Unreleased** heading in [CHANGELOG.md](../../CHANGELOG.md) to that version (keeping an empty **Unreleased** above it), commit, and push a matching tag:
+Work lands on `dev`; `main` moves only when a release is made, so an install from `main` is always a release. To release, on `dev`, set the new version in the root `package.json`, rename the **Unreleased** heading in [CHANGELOG.md](../../CHANGELOG.md) to that version (keeping an empty **Unreleased** above it), and commit. Then fast-forward `main` to `dev` and push both, with a matching tag:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git checkout main && git merge --ff-only dev && git push origin main dev
+git tag v0.2.1 && git push origin v0.2.1
 ```
 
 The tag runs `.github/workflows/release.yml`: it refuses a tag that does not match the version or has no section in the changelog, runs the dsh plugin's tests, and creates a GitHub release with that section as its notes and the dsh plugin built from the tagged commit (`banter-dsh-voice-<version>.tgz`).
