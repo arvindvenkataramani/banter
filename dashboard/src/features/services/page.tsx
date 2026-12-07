@@ -24,6 +24,8 @@ export function ServicesPage({ filter, navigate }: Props) {
   }, [])
 
   useEffect(() => {
+    // load() sets state only after its await resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
 

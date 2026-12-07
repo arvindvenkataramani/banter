@@ -77,7 +77,10 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
 
-  useEffect(() => {
+  // Re-seed the form drafts whenever a new service object arrives.
+  const [prevService, setPrevService] = useState(service)
+  if (service !== prevService) {
+    setPrevService(service)
     setNotes(service.notes ?? '')
     setHealthPath(service.network.healthPath)
     setCapabilityId(service.capabilityId)
@@ -94,7 +97,7 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
     setMaxRestarts(service.lifecycle?.maxRestarts !== undefined ? String(service.lifecycle.maxRestarts) : '')
     setRestartBackoff(service.lifecycle?.restartBackoff !== undefined ? String(service.lifecycle.restartBackoff / 1000) : '')
     setDirty(false)
-  }, [service])
+  }
 
   useEffect(() => {
     void getCapabilities().then(setCapabilities).catch(() => { })
