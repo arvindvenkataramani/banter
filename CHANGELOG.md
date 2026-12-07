@@ -4,13 +4,16 @@ What changed in each release, for someone updating from the one before. What goe
 
 ## Unreleased
 
-### New
+## 0.2.1
 
-- Two `config.json` settings for the chat's history, [`sessions.hiddenPatterns` and `sessions.modelCarryOverMinutes`](docs/reference/configuration.md#top-level). A config without them gains the defaults on load.
+### Changed
+
+- Error messages stay on screen until you dismiss them, and each has a Copy button that copies the whole message.
 
 ### Fixed
 
-- The chat's history lists every conversation the gateway holds for the selected agent, including ones started from OpenClaw's own apps, and New chat starts a separate conversation instead of clearing the current one.
+- The chat's history lists every conversation the gateway holds for the selected agent, wherever it was started, so one conversation can move between Banter and OpenClaw's own web and native apps and back. Only the agent's main conversation and ones started in Banter had been listed. Background sessions such as heartbeats stay out of the list; [`sessions.hiddenPatterns`](docs/reference/configuration.md#top-level) sets which.
+- New chat starts a separate conversation and leaves the one you were in intact; it had been resetting the current conversation. The new chat keeps the previous chat's model if you changed it from the agent's default and used it within the last hour ([`sessions.modelCarryOverMinutes`](docs/reference/configuration.md#top-level)).
 
 ## 0.2.0
 
