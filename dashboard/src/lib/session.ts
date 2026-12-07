@@ -117,30 +117,6 @@ export class Session {
     }).then(() => {}) as Promise<void>
   }
 
-  reset(): Promise<void> {
-    this._messages = []
-    this._isStreaming = false
-    this._isTyping = true
-    this._errorMessage = null
-    this.conversation.reset()
-    this.notify()
-    // sessions.reset is a synchronous RPC: the gateway only acks once the
-    // session has actually been reset. Using chat.send '/new' is racy
-    // because the gateway processes chat.send messages concurrently, so a
-    // subsequent send() can land before /new finishes.
-    return (this.connection.call('sessions.reset', {
-      key: this.sessionKey,
-      reason: 'new',
-    }).then(() => {
-      this._isTyping = false
-      this.notify()
-    }) as Promise<void>).catch((err: unknown) => {
-      this._isTyping = false
-      this.notify()
-      throw err
-    })
-  }
-
   loadHistory(): Promise<void> {
     return (this.connection.call('chat.history', { sessionKey: this.sessionKey })
       .then((payload) => {

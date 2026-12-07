@@ -186,6 +186,8 @@ export interface GatewaySessionRow {
   // Gateway-clock milliseconds: when the last run ended, and when this row was read.
   endedAt?: number | null
   snapshotAt?: number
+  // Gateway-clock milliseconds of the last user message in the session.
+  lastInteractionAt?: number
   hasActiveRun?: boolean
   contextTokens?: number
   totalTokens?: number

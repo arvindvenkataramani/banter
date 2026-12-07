@@ -232,6 +232,8 @@ Every field `config.json` accepts. Every field is optional except `version`. A "
 | `runtime` | See [Runtime settings](#runtime-settings). |
 | `integrations.openclaw.gateway.url`, `.token` | The OpenClaw gateway's address and token. A token written as `"${NAME}"` is read from the environment variable `NAME` when the control plane serves it; if that variable is unset the token resolves to nothing and the gateway connection is unauthenticated. |
 | `integrations.openclaw.defaultSession` | Session name the web app opens when nothing else is selected. Default: `main`. |
+| `sessions.hiddenPatterns` | Session names the chat's history leaves out. A name is the part of a session key after `agent:<agentId>:`; `*` matches any run of characters, and a pattern must match the whole name. An agent's default session is always listed. Default: `*:heartbeat`, `probe`, `discord:slash:*`. Read when the web app loads. |
+| `sessions.modelCarryOverMinutes` | A new chat starts on the previous chat's model when that model differs from the agent's default and the previous chat was last used within this many minutes. Default: `60`. Read when the web app loads. |
 
 #### `voice`
 

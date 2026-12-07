@@ -3,7 +3,15 @@ import type { AgentEntry, ModelCatalogEntry, GatewaySessionRow, SessionListEntry
 import type { Session } from './session'
 import { AgentRegistry } from './agent-registry'
 import { SessionStore } from './session-store'
+import type { VoiceAnnotation } from './controls'
 import { makeSessionKey } from './gateway-utils'
+import { isHiddenSession } from './session-filter'
+import { carryOverModel } from './model-carry-over'
+
+export interface SessionPrefs {
+  hiddenPatterns: string[]
+  carryOverMinutes: number
+}
 
 export interface SessionManagerSnapshot {
   activeSession: Session | null
@@ -16,6 +24,8 @@ export interface SessionManagerSnapshot {
   models: ModelCatalogEntry[]
   sessionKeys: string[]
   sessions: SessionListEntry[]
+  // A draft is a new chat that has no session yet; the first send creates it.
+  isDraft: boolean
 }
 
 // Titles come from the first user message, which for some sessions is an
@@ -30,34 +40,26 @@ export function stripInjectedEnvelope(text: string): string {
   return out.trim()
 }
 
-// Conversations this UI created, plus the agent's default session. Cron and
-// channel-backed sessions belong to their own surfaces.
-function isDashboardSession(name: string, defaultSessionName: string): boolean {
-  return name === defaultSessionName || name.startsWith('dashboard:')
+function toSessionList(rows: GatewaySessionRow[], prefix: string, defaultSessionName: string): SessionListEntry[] {
+  const entries = rows.map((row) => {
+    // derivedTitle comes from the gateway (first user message); fall back to
+    // an explicit label, then to the bare name for untitled sessions.
+    const name = row.key.slice(prefix.length)
+    const derived = stripInjectedEnvelope(row.derivedTitle ?? '')
+    return {
+      key: row.key,
+      name,
+      title: derived || row.label?.trim() || name,
+      preview: stripInjectedEnvelope(row.lastMessagePreview ?? '') || undefined,
+      updatedAt: row.updatedAt,
+    }
+  })
+  if (!entries.some((e) => e.name === defaultSessionName)) {
+    entries.push({ key: `${prefix}${defaultSessionName}`, name: defaultSessionName, title: defaultSessionName, preview: undefined, updatedAt: null })
+  }
+  return entries.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
 }
 
-function toSessionList(
-  rows: GatewaySessionRow[],
-  prefix: string,
-  defaultSessionName: string,
-): SessionListEntry[] {
-  return rows
-    .map((row) => ({ row, name: row.key.slice(prefix.length) }))
-    .filter(({ name }) => isDashboardSession(name, defaultSessionName))
-    .map(({ row, name }) => {
-      // derivedTitle comes from the gateway (first user message); fall back to
-      // an explicit label, then to the bare name for untitled sessions.
-      const derived = stripInjectedEnvelope(row.derivedTitle ?? '')
-      return {
-        key: row.key,
-        name,
-        title: derived || row.label?.trim() || name,
-        preview: stripInjectedEnvelope(row.lastMessagePreview ?? '') || undefined,
-        updatedAt: row.updatedAt,
-      }
-    })
-    .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
-}
 
 const METADATA_RETRY_MS = 1000
 const METADATA_RETRY_LIMIT = 5
@@ -107,6 +109,14 @@ export class SessionManager {
   private _models: ModelCatalogEntry[] = []
   private _sessionKeys: string[] = []
   private _sessionList: SessionListEntry[] = []
+  private _isDraft = false
+  // The session that was open when the draft began; its model may carry over.
+  private _draftPreviousKey: string | null = null
+  private _creating: Promise<void> | null = null
+  // The model the draft's session will be created with: the carry-over result,
+  // or the user's choice. Empty means the agent's default.
+  private _draftModel = ''
+  private _draftModelChosen = false
   private initialized = false
   private _modelPatchPending = false
   // Gateway time of the last model switch in the active session; null when the
@@ -125,11 +135,13 @@ export class SessionManager {
     models: [],
     sessionKeys: [],
     sessions: [],
+    isDraft: false,
   }
 
   private preferredAgentId: string | undefined
   private defaultSessionName: string
   private lastSessionByAgent: Record<string, string>
+  private prefs: SessionPrefs
   private unsubscribeEvent: (() => void) | null = null
   private unsubscribeAgentEvent: (() => void) | null = null
   private unsubscribeSessionTool: (() => void) | null = null
@@ -139,7 +151,8 @@ export class SessionManager {
     connection: GatewayConnection,
     preferredAgentId?: string,
     defaultSession?: string,
-    lastSessionByAgent?: Record<string, string>
+    lastSessionByAgent?: Record<string, string>,
+    sessionPrefs?: SessionPrefs,
   ) {
     this.connection = connection
     this.agentRegistry = new AgentRegistry()
@@ -147,6 +160,7 @@ export class SessionManager {
     this.preferredAgentId = preferredAgentId
     this.defaultSessionName = defaultSession ?? 'main'
     this.lastSessionByAgent = lastSessionByAgent ?? {}
+    this.prefs = sessionPrefs ?? { hiddenPatterns: [], carryOverMinutes: 60 }
     // Reconnect is a fresh projection over durable history, not a resumption of
     // in-memory state: anything that landed while we were offline is only
     // visible by re-fetching. Event listeners are keyed by sessionKey and
@@ -202,10 +216,7 @@ export class SessionManager {
 
     const preferred = this.preferredAgentId ? this.agentRegistry.list().find(a => a.id === this.preferredAgentId) : undefined
     const agentId = preferred?.id ?? this.agentRegistry.getDefault()?.id ?? this.agentRegistry.list()[0]?.id ?? 'main'
-    // Restore the last conversation actually viewed for this agent, not just
-    // its structural default — a reload otherwise always lands back on
-    // defaultSessionName regardless of what the user was last looking at.
-    await this.switchTo(agentId, this.lastSessionByAgent[agentId])
+    await this.switchTo(agentId)
   }
 
   private subscribeSessions(): void {
@@ -213,7 +224,10 @@ export class SessionManager {
   }
 
   async switchTo(agentId: string, sessionName?: string): Promise<void> {
-    const name = sessionName ?? (this._currentSessionName || this.defaultSessionName)
+    // Without a name, open the agent's last-viewed session if it is listed, else
+    // its default. The list is read first so a name from another agent never carries.
+    if (sessionName === undefined) await this.refreshSessionList(agentId)
+    const name = sessionName ?? this.rememberedSession(agentId)
     const key = makeSessionKey(agentId, name)
     const session = this.sessionStore.getOrCreate(key, this.connection)
 
@@ -241,6 +255,8 @@ export class SessionManager {
     this.connection.call('sessions.messages.subscribe', { key }).catch(() => {})
 
     const agentChanged = this._currentAgent !== agentId
+    this._isDraft = false
+    this._draftPreviousKey = null
     if (session !== this._activeSession) this._modelSelectedAt = null
     this._activeSession = session
     this._currentAgent = agentId
@@ -259,8 +275,8 @@ export class SessionManager {
       this.refreshSessionMetadata().catch(() => {})
     }
 
-    // Fetch sessions for this agent
-    await this.refreshSessionKeys(agentId)
+    if (sessionName === undefined) await this.refreshActiveRow(agentId)
+    else await this.refreshSessionKeys(agentId)
 
     this.notify()
 
@@ -269,13 +285,66 @@ export class SessionManager {
 
   // Open an existing conversation for the current agent.
   selectSession(sessionName: string): Promise<void> {
-    if (sessionName === this._currentSessionName) return Promise.resolve()
+    if (!this._isDraft && sessionName === this._currentSessionName) return Promise.resolve()
     return this.switchTo(this._currentAgent, sessionName)
   }
 
-  newSession(): Promise<void> {
-    if (!this._activeSession) return Promise.resolve()
-    return this._activeSession.reset()
+  // Makes the current chat a draft for the current agent. Nothing is created
+  // until the first message is sent.
+  // Makes the current chat a draft for the current agent. Nothing is created
+  // until the first message is sent; the previous session's row decides whether
+  // its model carries over.
+  async newSession(): Promise<void> {
+    if (!this._currentAgent) return
+    const agent = this.agentRegistry.list().find((a) => a.id === this._currentAgent)
+    if (!this._isDraft) this._draftPreviousKey = makeSessionKey(this._currentAgent, this._currentSessionName)
+    this._isDraft = true
+    this._draftModel = ''
+    this._draftModelChosen = false
+    this._modelSelectedAt = null
+    this._contextTokens = null
+    this._contextWindow = null
+    this._currentModel = agent?.model?.primary ?? ''
+    this.notify()
+
+    const previousKey = this._draftPreviousKey
+    const previousRow = previousKey ? await this.describeSession(previousKey) : null
+    if (!this._isDraft || this._draftModelChosen || this._draftPreviousKey !== previousKey) return
+    const carried = carryOverModel({
+      previous: previousRow
+        ? { model: previousRow.model ? qualify(previousRow.modelProvider, previousRow.model) : null, lastInteractionAt: previousRow.lastInteractionAt }
+        : null,
+      agentDefault: agent?.model?.primary ?? null,
+      windowMinutes: this.prefs.carryOverMinutes,
+      now: Date.now(),
+    })
+    if (carried) {
+      this._draftModel = carried
+      this._currentModel = carried
+      this.notify()
+    }
+  }
+
+  // Sends to the current chat, creating its session first when it is a draft.
+  async send(text: string, opts?: { annotation?: VoiceAnnotation }): Promise<void> {
+    if (this._isDraft) {
+      this._creating ??= this.createFromDraft().finally(() => { this._creating = null })
+      await this._creating
+    } else if (this._creating) {
+      await this._creating
+    }
+    const session = this._activeSession
+    if (!session) return
+    await session.controls.send(text, opts)
+  }
+
+  private async createFromDraft(): Promise<void> {
+    const agentId = this._currentAgent
+    const agent = this.agentRegistry.list().find((a) => a.id === agentId)
+    const model = this._draftModel && this._draftModel !== agent?.model?.primary ? this._draftModel : undefined
+    const created = (await this.connection.call('sessions.create', { agentId, ...(model && { model }) })) as { key: string }
+    const prefix = `agent:${agentId}:`
+    await this.switchTo(agentId, created.key.startsWith(prefix) ? created.key.slice(prefix.length) : created.key)
   }
 
   // Selector option keys and the gateway's models.list ids both use the qualified
@@ -283,6 +352,13 @@ export class SessionManager {
   // `model` and `modelProvider` fields — refreshSession* recombines them.
   async patchModel(qualifiedModel: string): Promise<void> {
     if (!this._activeSession) return
+    if (this._isDraft) {
+      this._draftModel = qualifiedModel
+      this._draftModelChosen = true
+      this._currentModel = qualifiedModel
+      this.notify()
+      return
+    }
     const session = this._activeSession
     this._currentModel = qualifiedModel
     this._modelPatchPending = true
@@ -309,17 +385,19 @@ export class SessionManager {
     }
   }
 
-  // Fetches the active session's row, without the refresh side effects. Used to
-  // verify a model switch: it checks the selection (model), not activeModel.
-  private async fetchActiveRow(): Promise<GatewaySessionRow | null> {
+  private async describeSession(key: string): Promise<GatewaySessionRow | null> {
     try {
-      const payload = await this.connection.call('sessions.list', {})
-      const res = payload as { sessions?: GatewaySessionRow[] }
-      const activeKey = makeSessionKey(this._currentAgent, this._currentSessionName)
-      return res?.sessions?.find((s) => s.key === activeKey) ?? null
+      const res = (await this.connection.call('sessions.describe', { key })) as { session?: GatewaySessionRow }
+      return res?.session ?? null
     } catch {
       return null
     }
+  }
+
+  // Fetches the active session's row, without the refresh side effects. Used to
+  // verify a model switch: it checks the selection (model), not activeModel.
+  private fetchActiveRow(): Promise<GatewaySessionRow | null> {
+    return this.describeSession(makeSessionKey(this._currentAgent, this._currentSessionName))
   }
 
   subscribe(listener: () => void): () => void {
@@ -335,28 +413,19 @@ export class SessionManager {
   // the gateway has closed the run on the session row and written its token
   // totals, so a row still showing an active run is read again shortly after.
   private async refreshSessionMetadata(attempt = 0): Promise<void> {
-    try {
-      const payload = await this.connection.call('sessions.list', {})
-      const res = payload as { sessions?: GatewaySessionRow[] }
-      if (res?.sessions) {
-        const activeKey = makeSessionKey(this._currentAgent, this._currentSessionName)
-        const activeRow = res.sessions.find((s) => s.key === activeKey)
-        if (activeRow?.hasActiveRun && attempt < METADATA_RETRY_LIMIT) {
-          setTimeout(() => { this.refreshSessionMetadata(attempt + 1).catch(() => {}) }, METADATA_RETRY_MS)
-        }
-        if (activeRow) {
-          this._contextTokens = activeRow.totalTokens ?? null
-          this._contextWindow = activeRow.contextTokens ?? null
-          const qualified = displayedModel(activeRow, this._modelSelectedAt)
-          if (qualified && !this._modelPatchPending) {
-            this._currentModel = qualified
-          }
-          this.notify()
-        }
-      }
-    } catch {
-      // ignore
+    if (this._isDraft) return
+    const activeRow = await this.fetchActiveRow()
+    if (!activeRow) return
+    if (activeRow.hasActiveRun && attempt < METADATA_RETRY_LIMIT) {
+      setTimeout(() => { this.refreshSessionMetadata(attempt + 1).catch(() => {}) }, METADATA_RETRY_MS)
     }
+    this._contextTokens = activeRow.totalTokens ?? null
+    this._contextWindow = activeRow.contextTokens ?? null
+    const qualified = displayedModel(activeRow, this._modelSelectedAt)
+    if (qualified && !this._modelPatchPending) {
+      this._currentModel = qualified
+    }
+    this.notify()
   }
 
   private modelsForAgent(agentId: string): ModelCatalogEntry[] {
@@ -386,38 +455,62 @@ export class SessionManager {
     })
   }
 
-  private async refreshSessionKeys(agentId: string): Promise<void> {
-    try {
-      // Titles and previews require reading each transcript, so the gateway
-      // only computes them on request. Asked for here alone — the model/context
-      // refreshes below don't need them.
-      const payload = await this.connection.call('sessions.list', {
-        includeDerivedTitles: true,
-        includeLastMessage: true,
-      })
-      const res = payload as { sessions?: GatewaySessionRow[] }
-      if (res?.sessions) {
-        const prefix = `agent:${agentId}:`
-        const agentSessions = res.sessions.filter((s) => s.key.startsWith(prefix))
-        this._sessionKeys = agentSessions.map((s) => s.key.slice(prefix.length))
-        if (!this._sessionKeys.includes(this.defaultSessionName)) {
-          this._sessionKeys.unshift(this.defaultSessionName)
-        }
-        this._sessionList = toSessionList(agentSessions, prefix, this.defaultSessionName)
+  private rememberedSession(agentId: string): string {
+    const remembered = this.lastSessionByAgent[agentId]
+    return remembered && this._sessionKeys.includes(remembered) ? remembered : this.defaultSessionName
+  }
 
-        // Read the effective model and context usage from the active session's row
-        const activeKey = makeSessionKey(agentId, this._currentSessionName)
-        const activeRow = res.sessions.find((s) => s.key === activeKey)
-        const qualified = activeRow ? displayedModel(activeRow, this._modelSelectedAt) : null
-        if (qualified && !this._modelPatchPending) {
-          this._currentModel = qualified
-        }
-        this._contextTokens = activeRow?.totalTokens ?? null
-        this._contextWindow = activeRow?.contextTokens ?? null
+  // Lists the agent's sessions across every page, minus the names the filter hides.
+  // The default session is always listed.
+  private async refreshSessionList(agentId: string): Promise<void> {
+    try {
+      const rows: GatewaySessionRow[] = []
+      let offset = 0
+      for (;;) {
+        // Titles and previews require reading each transcript, so the gateway
+        // only computes them on request.
+        const res = (await this.connection.call('sessions.list', {
+          agentId,
+          excludeCron: true,
+          excludeSystem: true,
+          excludeSubagents: true,
+          excludeDock: true,
+          includeDerivedTitles: true,
+          includeLastMessage: true,
+          ...(offset > 0 && { offset }),
+        })) as { sessions?: GatewaySessionRow[]; hasMore?: boolean; nextOffset?: number }
+        rows.push(...(res?.sessions ?? []))
+        if (!res?.hasMore || res.nextOffset == null || res.nextOffset <= offset) break
+        offset = res.nextOffset
       }
+      const prefix = `agent:${agentId}:`
+      const visible = rows.filter((r) => {
+        const name = r.key.slice(prefix.length)
+        return r.key.startsWith(prefix) && (name === this.defaultSessionName || !isHiddenSession(name, this.prefs.hiddenPatterns))
+      })
+      this._sessionList = toSessionList(visible, prefix, this.defaultSessionName)
+      this._sessionKeys = this._sessionList.map((s) => s.name)
     } catch {
       this._sessionKeys = [this.defaultSessionName]
+      this._sessionList = []
     }
+  }
+
+  // Reads the effective model and context usage from the active session's row.
+  private async refreshActiveRow(agentId: string): Promise<void> {
+    if (this._isDraft) return
+    const activeRow = await this.describeSession(makeSessionKey(agentId, this._currentSessionName))
+    const qualified = activeRow ? displayedModel(activeRow, this._modelSelectedAt) : null
+    if (qualified && !this._modelPatchPending) {
+      this._currentModel = qualified
+    }
+    this._contextTokens = activeRow?.totalTokens ?? null
+    this._contextWindow = activeRow?.contextTokens ?? null
+  }
+
+  private async refreshSessionKeys(agentId: string): Promise<void> {
+    await this.refreshSessionList(agentId)
+    await this.refreshActiveRow(agentId)
   }
 
   private notify() {
@@ -432,6 +525,7 @@ export class SessionManager {
       models: this._models,
       sessionKeys: this._sessionKeys,
       sessions: this._sessionList,
+      isDraft: this._isDraft,
     }
     for (const listener of this.listeners) {
       listener()

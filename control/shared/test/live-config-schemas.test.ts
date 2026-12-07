@@ -72,3 +72,40 @@ describe("voice preload and the encodings the browser may send", () => {
     expect(() => syncDocument(config, configSpec)).toThrow(/encodings/);
   });
 });
+
+describe("session preferences", () => {
+  const DEFAULT_HIDDEN = ["*:heartbeat", "probe", "discord:slash:*"];
+  const sync = (section: Record<string, unknown>) => syncDocument({ version: configSpec.version, ...section }, configSpec);
+
+  it("a config without a sessions section gains one with the default filter list and a 60-minute window", () => {
+    const r = sync({});
+    expect((r.doc as any).sessions).toEqual({ hiddenPatterns: DEFAULT_HIDDEN, modelCarryOverMinutes: 60 });
+    expect(r.changed).toBe(true);
+  });
+
+  it("values the config already holds are kept", () => {
+    const sessions = { hiddenPatterns: ["only-this"], modelCarryOverMinutes: 5 };
+    expect((sync({ sessions }).doc as any).sessions).toEqual(sessions);
+  });
+
+  it("a sessions section missing one field gets that field's default and keeps the other", () => {
+    expect((sync({ sessions: { modelCarryOverMinutes: 5 } }).doc as any).sessions).toEqual({ hiddenPatterns: DEFAULT_HIDDEN, modelCarryOverMinutes: 5 });
+    expect((sync({ sessions: { hiddenPatterns: ["x"] } }).doc as any).sessions).toEqual({ hiddenPatterns: ["x"], modelCarryOverMinutes: 60 });
+  });
+
+  it.each([
+    ["a non-array filter list", { hiddenPatterns: "probe", modelCarryOverMinutes: 60 }],
+    ["a non-string pattern", { hiddenPatterns: [1], modelCarryOverMinutes: 60 }],
+    ["a non-numeric window", { hiddenPatterns: [], modelCarryOverMinutes: "60" }],
+  ])("rejects %s", (_label, sessions) => {
+    expect(() => sync({ sessions })).toThrow();
+  });
+
+  // A deploy merge compares arrays as one value; a schema default that differs
+  // from the template would stop the first deploy after the section is added.
+  it("the repo template's filter list is the schema's default, so a sync of it changes nothing", () => {
+    const config = readJson("control-plane/data/config.example.json");
+    expect(config.sessions.hiddenPatterns).toEqual(DEFAULT_HIDDEN);
+    expect(config.sessions.hiddenPatterns).toEqual((sync({}).doc as any).sessions.hiddenPatterns);
+  });
+});

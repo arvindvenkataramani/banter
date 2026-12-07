@@ -1,4 +1,5 @@
-import { useRef, useEffect, useLayoutEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from 'react'
+import type { VoiceSession } from '@platform/voice-engine/session'
 import { useStore } from 'zustand'
 import { toast } from 'sonner'
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown'
@@ -168,6 +169,7 @@ export function ChatPage(_props: Props) {
     switchTo,
     sessions,
     currentSessionName,
+    isDraft,
     selectSession,
     newSession,
     send,
@@ -176,6 +178,18 @@ export function ChatPage(_props: Props) {
     patchModel,
     reconnect,
   } = useSessionManager()
+
+  // Voice reads the session's conversation, but its sends resolve the current
+  // chat at send time through the manager, so a draft gets its session created.
+  const sendRef = useRef(send)
+  useEffect(() => { sendRef.current = send })
+  const voiceSession = useMemo<VoiceSession | null>(() => activeSession && {
+    conversation: activeSession.conversation,
+    controls: {
+      send: (text, opts) => sendRef.current(text, opts),
+      abort: () => activeSession.controls.abort(),
+    },
+  }, [activeSession])
 
   // Publishes this page's activeSession into voice-session-store for the
   // system to read (H9) — never cleared on unmount, only on change. A mere
@@ -189,8 +203,8 @@ export function ChatPage(_props: Props) {
   useEffect(() => {
     if (activeSession) hadSession.current = true
     else if (!hadSession.current) return
-    publishSession(activeSession)
-  }, [activeSession])
+    publishSession(voiceSession)
+  }, [voiceSession])
 
   // Shared by all three model selectors — ControlBar, the mobile voice
   // controls, and the composer's mobile ModelPill.
@@ -425,7 +439,7 @@ export function ChatPage(_props: Props) {
           contextWarning={contextTokens != null && contextWindow != null && contextTokens / contextWindow > 0.8}
           onNewSession={newSession}
           sessions={sessions}
-          currentSessionName={currentSessionName}
+          currentSessionName={isDraft ? '' : currentSessionName}
           onSelectSession={(name) => {
             selectSession(name).catch((err: unknown) => {
               const msg = err instanceof Error ? err.message : String(err)

@@ -522,6 +522,7 @@ export function registerGatewayConfig(app: Hono<any>, config: PlatformConfig, co
       token,
       ...(lastAgent && { lastAgent }),
       ...(defaultSession && { defaultSession }),
+      ...(config.sessions && { sessions: config.sessions }),
       ...(lastSessionByAgent && { lastSessionByAgent }),
     })
   })

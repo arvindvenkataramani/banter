@@ -182,7 +182,8 @@ describe("deployConfig", () => {
 
     expect(result.conflicts).toEqual([]);
     expect(result.written.length).toBeGreaterThan(0);
-    expect(await read(live("config.json"))).toEqual(config());
+    // Sync on load adds schema defaults, so the live file is a superset of what shipped.
+    expect(await read(live("config.json"))).toMatchObject(config());
   });
 });
 

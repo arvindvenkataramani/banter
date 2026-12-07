@@ -75,7 +75,7 @@ export class GatewayConnection {
   private onStateChange: (state: ConnectionState) => void
 
   private ws: WebSocket | null = null
-  private state: ConnectionState = 'disconnected'
+  private connectionState: ConnectionState = 'disconnected'
   private requestCounter = 0
   private pending = new Map<string, PendingRequest>()
   private closed = false
@@ -214,7 +214,7 @@ export class GatewayConnection {
   }
 
   getState(): ConnectionState {
-    return this.state
+    return this.connectionState
   }
 
   call(method: string, params: unknown): Promise<unknown> {
@@ -247,7 +247,7 @@ export class GatewayConnection {
   }
 
   private setState(s: ConnectionState) {
-    this.state = s
+    this.connectionState = s
     this.onStateChange(s)
   }
 

@@ -56,8 +56,9 @@ describe("runtime state", () => {
 
   it("PATCH /api/gateway/lastAgent and /lastSession write state.json and leave config.json as it was", async () => {
     await writeFile(configPath, JSON.stringify({ version: 4, integrations: { openclaw: { gateway: { url: "wss://gw", token: "t" } } } }));
-    const before = await readFile(configPath, "utf-8");
+    // Loading fills in schema defaults, so the comparison starts after it.
     const app = await appFor();
+    const before = await readFile(configPath, "utf-8");
 
     const a = await patch(app, "/api/gateway/lastAgent", { agentId: "alex" });
     expect(a.status).toBe(200);
@@ -93,5 +94,28 @@ describe("expandTilde", () => {
     expect(expandTilde("~/mic")).toBe(join(home, "mic"));
     expect(expandTilde("/abs/mic")).toBe("/abs/mic");
     expect(expandTilde("rel/~x")).toBe("rel/~x");
+  });
+});
+
+describe("GET /api/gateway: session preferences", () => {
+  const gateway = { url: "wss://gw.example", token: "example-token" };
+  const sessions = { hiddenPatterns: ["*:heartbeat", "probe"], modelCarryOverMinutes: 45 };
+
+  it("serves the sessions section from config beside the gateway settings", async () => {
+    const config = { version: 1, integrations: { openclaw: { gateway } }, sessions };
+    const app = new Hono();
+    registerGatewayConfig(app, config);
+    const body = await (await app.request("/api/gateway")).json();
+    expect(body.url).toBe("wss://gw.example");
+    expect(body.sessions).toEqual(sessions);
+  });
+
+  it("reflects a config reload, which mutates the object in place", async () => {
+    const config = { version: 1, integrations: { openclaw: { gateway } }, sessions };
+    const app = new Hono();
+    registerGatewayConfig(app, config);
+    config.sessions = { hiddenPatterns: ["probe"], modelCarryOverMinutes: 10 };
+    const body = await (await app.request("/api/gateway")).json();
+    expect(body.sessions).toEqual({ hiddenPatterns: ["probe"], modelCarryOverMinutes: 10 });
   });
 });

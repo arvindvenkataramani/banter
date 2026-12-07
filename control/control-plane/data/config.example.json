@@ -4,6 +4,14 @@
     "host": "localhost",
     "eventsPath": "~/services/banter/logs/events.jsonl"
   },
+  "sessions": {
+    "hiddenPatterns": [
+      "*:heartbeat",
+      "probe",
+      "discord:slash:*"
+    ],
+    "modelCarryOverMinutes": 60
+  },
   "integrations": {
     "openclaw": {
       "gateway": {

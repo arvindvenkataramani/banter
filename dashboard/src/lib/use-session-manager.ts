@@ -3,6 +3,7 @@ import type { ConnectionState, AgentEntry, ModelCatalogEntry, SessionListEntry }
 import type { Message } from './chat-types'
 import type { CompactionPhase } from './session'
 import type { Session } from './session'
+import type { VoiceAnnotation } from './controls'
 import type { SessionManagerSnapshot } from './session-manager'
 import type { ConversationItem, ConversationSnapshot } from './conversation-store'
 import type { Activity } from './run-state'
@@ -25,6 +26,7 @@ const EMPTY_MANAGER_SNAPSHOT: SessionManagerSnapshot = {
   models: EMPTY_MODELS,
   sessionKeys: EMPTY_SESSION_KEYS,
   sessions: EMPTY_SESSIONS,
+  isDraft: false,
 }
 const EMPTY_SESSION_SNAPSHOT = { messages: EMPTY_MESSAGES, isStreaming: false, isTyping: false, errorMessage: null }
 const EMPTY_ITEMS: ConversationItem[] = []
@@ -44,6 +46,7 @@ export interface GatewayConfig {
   lastAgent?: string
   defaultSession?: string
   lastSessionByAgent?: Record<string, string>
+  sessions?: { hiddenPatterns: string[]; modelCarryOverMinutes: number }
 }
 
 export interface SessionManagerHandle {
@@ -67,7 +70,8 @@ export interface SessionManagerHandle {
   switchTo: (agentId: string, sessionName?: string) => Promise<void>
   selectSession: (sessionName: string) => Promise<void>
   newSession: () => Promise<void>
-  send: (text: string) => Promise<void>
+  isDraft: boolean
+  send: (text: string, opts?: { annotation?: VoiceAnnotation }) => Promise<void>
   stop: () => void
   resend: (itemId: string) => Promise<void>
   patchModel: (model: string) => Promise<void>
@@ -88,15 +92,26 @@ export function useSessionManager(): SessionManagerHandle {
   const lastAgent = config?.lastAgent
   const defaultSession = config?.defaultSession
   const lastSessionByAgent = config?.lastSessionByAgent
+  const hiddenPatterns = config?.sessions?.hiddenPatterns
+  const carryOverMinutes = config?.sessions?.modelCarryOverMinutes
   useEffect(() => {
     if (!connection || !hasConfig) return
-    const manager = new SessionManager(connection, lastAgent, defaultSession, lastSessionByAgent)
+    const manager = new SessionManager(
+      connection,
+      lastAgent,
+      defaultSession,
+      lastSessionByAgent,
+      hiddenPatterns && carryOverMinutes !== undefined ? { hiddenPatterns, carryOverMinutes } : undefined,
+    )
     managerRef.current = manager
+    // The manager lives in a ref; bumping the version re-subscribes the
+    // external-store hooks below to the new instance.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setManagerVersion((v) => v + 1)
     return () => {
       managerRef.current = null
     }
-  }, [connection, hasConfig, lastAgent, defaultSession, lastSessionByAgent])
+  }, [connection, hasConfig, lastAgent, defaultSession, lastSessionByAgent, hiddenPatterns, carryOverMinutes])
 
   // Initialize once the gateway reports connected.
   useEffect(() => {
@@ -149,6 +164,7 @@ export function useSessionManager(): SessionManagerHandle {
   }, [activeSession])
 
   const conversationSnapshot = useSyncExternalStore(subscribeConversation, getConversationSnapshot)
+  const isDraft = managerSnapshot.isDraft
 
   return {
     connectionState,
@@ -162,22 +178,19 @@ export function useSessionManager(): SessionManagerHandle {
     currentModel: managerSnapshot.currentModel,
     contextTokens: managerSnapshot.contextTokens,
     contextWindow: managerSnapshot.contextWindow,
-    errorMessage: sessionSnapshot.errorMessage,
-    compactionPhase: conversationSnapshot.compactionPhase,
-    items: conversationSnapshot.items,
-    runActive: conversationSnapshot.runActive,
-    activity: conversationSnapshot.known ? conversationSnapshot.activity : 'unknown',
-    error: conversationSnapshot.error,
+    errorMessage: isDraft ? null : sessionSnapshot.errorMessage,
+    compactionPhase: isDraft ? null : conversationSnapshot.compactionPhase,
+    isDraft,
+    items: isDraft ? EMPTY_ITEMS : conversationSnapshot.items,
+    runActive: !isDraft && conversationSnapshot.runActive,
+    activity: isDraft || !conversationSnapshot.known ? (isDraft ? 'idle' : 'unknown') : conversationSnapshot.activity,
+    error: isDraft ? null : conversationSnapshot.error,
     switchTo: (agentId, sessionName) => {
       return managerRef.current?.switchTo(agentId, sessionName) ?? Promise.resolve()
     },
     selectSession: (name) => managerRef.current?.selectSession(name) ?? Promise.resolve(),
     newSession: () => managerRef.current?.newSession() ?? Promise.resolve(),
-    send: (text) => {
-      const session = managerRef.current?.getSnapshot().activeSession
-      if (!session) return Promise.resolve()
-      return session.controls.send(text)
-    },
+    send: (text, opts) => managerRef.current?.send(text, opts) ?? Promise.resolve(),
     stop: () => {
       managerRef.current?.getSnapshot().activeSession?.controls.stop().catch(() => {})
     },

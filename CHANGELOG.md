@@ -4,6 +4,14 @@ What changed in each release, for someone updating from the one before. What goe
 
 ## Unreleased
 
+### New
+
+- Two `config.json` settings for the chat's history, [`sessions.hiddenPatterns` and `sessions.modelCarryOverMinutes`](docs/reference/configuration.md#top-level). A config without them gains the defaults on load.
+
+### Fixed
+
+- The chat's history lists every conversation the gateway holds for the selected agent, including ones started from OpenClaw's own apps, and New chat starts a separate conversation instead of clearing the current one.
+
 ## 0.2.0
 
 ### Action needed

@@ -46,10 +46,20 @@ const sttSchema = z.object({
   }).optional(),
 });
 
+const DEFAULT_HIDDEN_SESSIONS = [
+  "*:heartbeat",
+  "probe",
+  "discord:slash:*",
+];
+
 const configSchema = z.object({
   version: z.number(),
   timezone: z.string().optional(),
   runtime: z.object({ host: z.string().optional(), eventsPath: z.string().optional() }).optional(),
+  sessions: z.object({
+    hiddenPatterns: z.array(z.string()).default(DEFAULT_HIDDEN_SESSIONS),
+    modelCarryOverMinutes: z.number().default(60),
+  }).default({ hiddenPatterns: DEFAULT_HIDDEN_SESSIONS, modelCarryOverMinutes: 60 }),
   integrations: z.object({
     openclaw: z.object({
       gateway: z.object({ url: z.string().optional(), token: z.string().optional() }).optional(),
