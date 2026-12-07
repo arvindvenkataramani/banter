@@ -7,6 +7,7 @@ import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise'
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal'
 import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { BanterIcon } from '@/components/icons'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
@@ -74,7 +75,7 @@ export function NavBar({ currentPath, onNavigate }: NavBarProps) {
     const result = await postConfigReload()
     if (!result.ok) {
       setReloading(false)
-      toast.error(`Reload failed: ${result.error}`)
+      errorToast(`Reload failed: ${result.error}`)
       return
     }
 
@@ -94,7 +95,7 @@ export function NavBar({ currentPath, onNavigate }: NavBarProps) {
       return
     }
 
-    for (const failure of failedParts) toast.error(failure)
+    for (const failure of failedParts) errorToast(failure)
     for (const warning of warnings) toast.warning(warning.message)
     setReloading(false)
   }

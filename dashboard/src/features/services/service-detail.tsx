@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info'
 import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -112,7 +113,7 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
       onUpdate(await setEnabled(service.id, enabled))
     } catch (err) {
       onUpdate(service)
-      toast.error(err instanceof Error ? err.message : 'Toggle failed')
+      errorToast(err instanceof Error ? err.message : 'Toggle failed')
     }
   }
 
@@ -135,9 +136,9 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
 
     // Port is not clearable: validateRegistry requires it, and a service saved
     // without one makes the whole registry fail to load on the next restart.
-    if (port === '') { toast.error('Port is required'); return }
+    if (port === '') { errorToast('Port is required'); return }
     const portNum = parseInt(port, 10)
-    if (isNaN(portNum)) { toast.error('Port must be a number'); return }
+    if (isNaN(portNum)) { errorToast('Port must be a number'); return }
     if (portNum !== service.network.port) networkPatch.port = portNum
 
     const listenAddressVal = listenAddress !== '' ? listenAddress : null
@@ -149,13 +150,13 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
 
     const idleTimeoutMs = idleTimeout !== '' ? parseFloat(idleTimeout) * 60000 : null
     if (idleTimeoutMs !== (service.lifecycle?.idleTimeout ?? null)) {
-      if (idleTimeoutMs !== null && isNaN(idleTimeoutMs)) { toast.error('Idle timeout must be a number'); return }
+      if (idleTimeoutMs !== null && isNaN(idleTimeoutMs)) { errorToast('Idle timeout must be a number'); return }
       lifecyclePatch.idleTimeout = idleTimeoutMs
     }
 
     const startupTimeMs = startupTime !== '' ? parseFloat(startupTime) * 1000 : null
     if (startupTimeMs !== (service.lifecycle?.startupTime ?? null)) {
-      if (startupTimeMs !== null && isNaN(startupTimeMs)) { toast.error('Startup time must be a number'); return }
+      if (startupTimeMs !== null && isNaN(startupTimeMs)) { errorToast('Startup time must be a number'); return }
       lifecyclePatch.startupTime = startupTimeMs
     }
 
@@ -163,13 +164,13 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
 
     const maxRestartsNum = maxRestarts !== '' ? parseInt(maxRestarts, 10) : null
     if (maxRestartsNum !== (service.lifecycle?.maxRestarts ?? null)) {
-      if (maxRestartsNum !== null && isNaN(maxRestartsNum)) { toast.error('Max restarts must be a number'); return }
+      if (maxRestartsNum !== null && isNaN(maxRestartsNum)) { errorToast('Max restarts must be a number'); return }
       lifecyclePatch.maxRestarts = maxRestartsNum
     }
 
     const restartBackoffMs = restartBackoff !== '' ? parseFloat(restartBackoff) * 1000 : null
     if (restartBackoffMs !== (service.lifecycle?.restartBackoff ?? null)) {
-      if (restartBackoffMs !== null && isNaN(restartBackoffMs)) { toast.error('Restart backoff must be a number'); return }
+      if (restartBackoffMs !== null && isNaN(restartBackoffMs)) { errorToast('Restart backoff must be a number'); return }
       lifecyclePatch.restartBackoff = restartBackoffMs
     }
 
@@ -185,7 +186,7 @@ export function ServiceDetail({ service, onUpdate, initialTab = 'network' }: Pro
       setDirty(false)
       toast.success('Saved')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Save failed')
+      errorToast(err instanceof Error ? err.message : 'Save failed')
     } finally {
       setSaving(false)
     }

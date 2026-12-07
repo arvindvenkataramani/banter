@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useStore } from 'zustand'
-import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { fetchVoiceConfig, loadVoiceSelection, setSaveMicSamples } from '@/lib/voice'
 import { useVoiceSessionStore, setVoiceConfig, setVoiceSelection } from '@platform/voice-engine/voice-session-store'
 import { applySavedVoiceSettings } from '@/lib/voice/apply-voice-settings'
@@ -79,7 +79,7 @@ export function useVoiceSettings(open: boolean): VoiceSettingsTabs {
       updated = await updateVoiceSelection(patch)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
-      toast.error(`Voice settings not saved: ${message}`)
+      errorToast(`Voice settings not saved: ${message}`)
       return false
     }
     // The PATCH answers with the new selection and the shard's resolution of it.

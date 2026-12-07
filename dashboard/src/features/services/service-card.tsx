@@ -7,6 +7,7 @@ import { LockIcon } from '@phosphor-icons/react/dist/csr/Lock'
 import { GearSixIcon } from '@phosphor-icons/react/dist/csr/GearSix'
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise'
 import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import {
@@ -60,7 +61,7 @@ export function ServiceCard({ service, capabilityName, onUpdate }: Props) {
       await navigator.clipboard.writeText(service.network.endpoint ?? '')
       toast.success('Copied to clipboard')
     } catch {
-      toast.error('Failed to copy')
+      errorToast('Failed to copy')
     }
   }
 
@@ -74,7 +75,7 @@ export function ServiceCard({ service, capabilityName, onUpdate }: Props) {
       try {
         const result = await stopService(service.id)
         if (!result.success) {
-          toast.error(result.error ?? 'Stop failed')
+          errorToast(result.error ?? 'Stop failed')
           setToggleState(null)
           return
         }
@@ -85,9 +86,9 @@ export function ServiceCard({ service, capabilityName, onUpdate }: Props) {
           onUpdate(updated)
           if (!serviceIsRunning[updated.health]) { setToggleState(null); return }
         }
-        toast.error('Service did not stop in time')
+        errorToast('Service did not stop in time')
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Stop failed')
+        errorToast(err instanceof Error ? err.message : 'Stop failed')
       } finally {
         setToggleState(null)
       }
@@ -96,7 +97,7 @@ export function ServiceCard({ service, capabilityName, onUpdate }: Props) {
       try {
         const result = await startService(service.id)
         if (!result.success) {
-          toast.error(result.error ?? 'Start failed')
+          errorToast(result.error ?? 'Start failed')
           setToggleState(null)
           return
         }
@@ -115,7 +116,7 @@ export function ServiceCard({ service, capabilityName, onUpdate }: Props) {
         }
         setToggleState(serviceIsRunning[last.health] ? null : 'timed-out')
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Start failed')
+        errorToast(err instanceof Error ? err.message : 'Start failed')
         setToggleState(null)
       }
     }
@@ -128,7 +129,7 @@ export function ServiceCard({ service, capabilityName, onUpdate }: Props) {
       const updated = await checkService(service.id)
       onUpdate(updated)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Cancel failed')
+      errorToast(err instanceof Error ? err.message : 'Cancel failed')
     } finally {
       setToggleState(null)
     }

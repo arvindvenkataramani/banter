@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -31,7 +32,7 @@ export function SettingsDialog({ open, onOpenChange }: Props) {
       toast.success('Settings saved')
       onOpenChange(false)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Could not save settings')
+      errorToast(e instanceof Error ? e.message : 'Could not save settings')
     } finally {
       setSaving(false)
     }

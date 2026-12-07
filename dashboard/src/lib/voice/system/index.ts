@@ -1,6 +1,6 @@
 // The page's one instance of the system, built from the real collaborators.
 
-import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { pingService } from '@/lib/api'
 import { VoiceSystem } from '@platform/voice-engine/system/voice-system'
 import { acquire, release } from '@platform/voice-engine/devices'
@@ -52,7 +52,7 @@ export const voiceSystem = new VoiceSystem({
   createTransport: (opts) => createSttTransport({ ...opts, ensureServiceReady }),
   createHuman: (vad, smartTurn, cb) => new HumanVoice(vad, smartTurn, cb),
   createAgent: (speechPlayer) => new AgentVoice(speechPlayer),
-  notify: (message, persistent) => toast.error(message, persistent ? { duration: Infinity, closeButton: true } : undefined),
+  notify: (message) => errorToast(message),
   now: () => performance.now(),
   // randomUUID exists only in a secure context; a dashboard served over plain
   // http on a LAN still needs an id.

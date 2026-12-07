@@ -2,6 +2,7 @@ import { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } fr
 import type { VoiceSession } from '@platform/voice-engine/session'
 import { useStore } from 'zustand'
 import { toast } from 'sonner'
+import { errorToast } from '@/lib/error-toast'
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown'
 import { useSessionManager } from '@/lib/use-session-manager'
 import { consumePendingChatLaunch } from '@/lib/chat-launch'
@@ -135,7 +136,7 @@ export function ChatPage(_props: Props) {
     // Refuse before arming: an arm with no config behind it would leave the
     // gate showing a commit that can never succeed (H7).
     if (!voiceConfig || !voiceSelection) {
-      toast.error('Voice not configured')
+      errorToast('Voice not configured')
       return
     }
     const loaded = useMediaEngine.getState().track !== null
@@ -211,16 +212,16 @@ export function ChatPage(_props: Props) {
   const handleModelChange = useCallback((id: string) => {
     patchModel(id).catch((err: unknown) => {
       const msg = err instanceof Error ? err.message : String(err)
-      toast.error(msg)
+      errorToast(msg)
     })
   }, [patchModel])
 
   useEffect(() => {
-    if (errorMessage) toast.error(errorMessage)
+    if (errorMessage) errorToast(errorMessage)
   }, [errorMessage])
 
   useEffect(() => {
-    if (error) toast.error(error)
+    if (error) errorToast(error)
   }, [error])
 
   // Chat-launches from another page (e.g. "Talk about this" on home).
@@ -242,7 +243,7 @@ export function ChatPage(_props: Props) {
         await send(intent.openingMessage)
       } catch (err) {
         console.error('[chat-launch] failed', err)
-        toast.error('Failed to start the chat — try again.')
+        errorToast('Failed to start the chat — try again.')
       }
     })()
   }, [connectionState, activeSession, switchTo, newSession, send])
@@ -332,7 +333,7 @@ export function ChatPage(_props: Props) {
 
   function handleSend(text: string) {
     send(text).catch((err: Error) => {
-      toast.error(`Send failed: ${err.message}`)
+      errorToast(`Send failed: ${err.message}`)
     })
   }
 
@@ -443,7 +444,7 @@ export function ChatPage(_props: Props) {
           onSelectSession={(name) => {
             selectSession(name).catch((err: unknown) => {
               const msg = err instanceof Error ? err.message : String(err)
-              toast.error(msg)
+              errorToast(msg)
             })
           }}
         />
@@ -468,7 +469,7 @@ export function ChatPage(_props: Props) {
             runActive={runActive}
             onResend={(itemId) => {
               resend(itemId).catch((err: Error) => {
-                toast.error(`Resend failed: ${err.message}`)
+                errorToast(`Resend failed: ${err.message}`)
               })
             }}
           />
