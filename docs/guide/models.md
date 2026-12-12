@@ -84,11 +84,11 @@ Each model below has more than one server option. To set one up, see [stt.md](st
 
 | Model | Platform | Served via | Notes |
 |---|---|---|---|
-| [Parakeet](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3) | `fluid-stt`: Apple Silicon, macOS 15 or later. Other servers: see [Speech servers on Linux](speech-servers.md#linux) | this repo's `fluid-stt` ([`services/fluid`](../../services/fluid/README.md)), or a third-party server | 0.6B parameters. 25 European languages. |
+| [Parakeet](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3) | `fluid-stt`: Apple Silicon, macOS 15 or later. Other servers: see [Speech servers on Linux](speech-servers.md#linux) | this repo's `fluid-stt` ([`services/fluid`](../../services/fluid/README.md)), or a third-party MLX server ([Parakeet on MLX](stt.md#parakeet-on-mlx-third-party)) | 0.6B parameters. 25 European languages. |
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | `stt/faster-whisper`: Linux, macOS (CPU only) and Windows, on CPU or an NVIDIA GPU. `stt/whisper`: Apple Silicon (MLX). whisper.cpp: Mac, Linux, Windows and more | this repo's [`stt/faster-whisper`](../../services/stt/faster-whisper/README.md) and [`stt/whisper`](../../services/stt/whisper) adapters, or a third-party server | 809M parameters (large-v3-turbo). 99 languages. A pruned large-v3 with fewer decoder layers: faster, slightly less accurate. |
 | Anything OpenAI-compatible | whatever the server runs on | any server | Any server that provides the OpenAI transcription API and a health check, whatever model it runs. |
 
-**Parakeet.** `fluid-stt` runs [FluidInference's CoreML build](https://github.com/FluidInference/FluidAudio) on the Apple Neural Engine. With it you also get Parakeet Unified, which transcribes in one piece or streams, and Nemotron, which streams English. A streaming model shows your words as you speak. See [`services/fluid`](../../services/fluid/README.md#what-they-can-do). For Linux, see [Speech servers on Linux](speech-servers.md#linux).
+**Parakeet.** `fluid-stt` runs [FluidInference's CoreML build](https://github.com/FluidInference/FluidAudio) on the Apple Neural Engine. With it you also get Parakeet Unified, which transcribes in one piece or streams, and Nemotron, which streams English. A streaming model shows your words as you speak. See [`services/fluid`](../../services/fluid/README.md#what-they-can-do). Two third-party servers run it through MLX instead; see [Parakeet on MLX](stt.md#parakeet-on-mlx-third-party). For Linux, see [Speech servers on Linux](speech-servers.md#linux).
 
 **Whisper.** Both of this repo's adapters default to [whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo), each in its own build:
 

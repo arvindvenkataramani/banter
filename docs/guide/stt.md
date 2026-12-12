@@ -216,6 +216,21 @@ Set `voice.stt` in `config.json` to the service and model:
 
 ---
 
+## Parakeet on MLX (third-party)
+
+Two third-party servers run [Parakeet](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3) on Apple Silicon through MLX. Neither has been tested with this version of Banter.
+
+**[parakeet-mlx-fastapi](https://github.com/yashhere/parakeet-mlx-fastapi)** wraps [parakeet-mlx](https://github.com/senstella/parakeet-mlx) in an HTTP server. It isn't on PyPI; install it from GitHub:
+
+```bash
+mkdir -p ~/services/stt/parakeet/logs && cd ~/services/stt/parakeet
+python3 -m venv .venv && .venv/bin/pip install git+https://github.com/yashhere/parakeet-mlx-fastapi.git
+```
+
+Banter starts it with `.venv/bin/parakeet-server --model mlx-community/parakeet-tdt-0.6b-v3 --host 127.0.0.1 --port {port}`. It serves `POST /audio/transcriptions`, with no `/v1` prefix, and a health check at `/healthz`. It sends no CORS headers, so the browser refuses it as installed; it needs something in front of it that adds Banter's origin (see [CORS](speech-servers.md#cors)). Register it as in [Anything else OpenAI-compatible](#anything-else-openai-compatible).
+
+**[mlx-audio](https://github.com/Blaizzy/mlx-audio)**'s server (`mlx_audio.server`) serves `/v1/audio/transcriptions` and loads the model a request names. Its README lists Parakeet among its speech-to-text models but shows the server only with Whisper. [Pocket TTS in tts.md](tts.md#pocket-tts) shows how to install and register mlx-audio, including its CORS option (`--allowed-origins`).
+
 ## Other Whisper servers
 
 These aren't this repo's code, and none has been tested with Banter:
