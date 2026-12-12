@@ -1,6 +1,6 @@
 # STT setup
 
-Install steps and registry and config snippets for each speech-to-text server in [models.md](models.md#speech-to-text-models). `parakeet-mlx-fastapi` is in that page's [Quick start](models.md#quick-start) instead.
+Install steps and registry and config snippets for each speech-to-text server in [models.md](models.md#speech-to-text-models).
 
 Before you copy a snippet:
 
