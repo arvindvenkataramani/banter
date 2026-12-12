@@ -87,6 +87,7 @@ fi
 echo "[install-services] Ensuring logs directories..."
 if [[ -f "$REGISTRY" ]]; then
   jq -r '.services[].ops.env.workingDirectory // empty' "$REGISTRY" | while read -r work_dir; do
+    [[ "$work_dir" == "~" || "$work_dir" == "~/"* ]] && work_dir="$HOME${work_dir:1}"
     if [[ -d "$work_dir" ]]; then
       mkdir -p "$work_dir/logs"
       echo "  logs: $work_dir/logs"

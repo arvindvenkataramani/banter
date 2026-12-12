@@ -1,3 +1,4 @@
+import { homedir } from "os";
 import { appendEvent } from "./events";
 import { addTailscaleServe, removeTailscaleServe, queryPortServed } from "./tailscale";
 import { submit, isPending } from "./executor";
@@ -290,8 +291,9 @@ export async function startService(
     // Process runner: spawn and detach — the server runs indefinitely
     const spawnOpts: { cwd?: string; env?: Record<string, string>; logDir?: string } = {};
     if (svc.ops?.env?.workingDirectory) {
-      spawnOpts.cwd = svc.ops.env.workingDirectory;
-      spawnOpts.logDir = `${svc.ops.env.workingDirectory}/logs`;
+      const workingDirectory = expandHome(svc.ops.env.workingDirectory);
+      spawnOpts.cwd = workingDirectory;
+      spawnOpts.logDir = `${workingDirectory}/logs`;
     }
     spawnOpts.env = { ...svc.ops?.env?.variables, PORT: String(svc.network.port) };
     const child = spawnFn(startCmd, spawnOpts);
@@ -773,3 +775,10 @@ async function pollManagedUnhealthy(runFn: RunFn, healthCmd: string, timeoutMs: 
 
 export const loadService = startService;
 export const unloadService = stopService;
+
+/** A path with a leading `~` or `~/` resolved against the home directory, as a shell would; any other path unchanged. */
+export function expandHome(path: string, home: string = homedir()): string {
+  if (path === "~") return home;
+  if (path.startsWith("~/")) return `${home}${path.slice(1)}`;
+  return path;
+}

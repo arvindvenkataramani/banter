@@ -209,7 +209,7 @@
           {
             "model": "kokoro-82m",
             "key": "kokoro-82m",
-            "realtime": false,
+            "realtime": true,
             "streaming": false
           }
         ]

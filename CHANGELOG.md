@@ -4,6 +4,23 @@ What changed in each release, for someone updating from the one before. What goe
 
 ## Unreleased
 
+## 0.2.2
+
+### New
+
+- [The install guide](docs/guide/install.md) goes step by step from installing Banter, to choosing a speech-to-text and a text-to-speech server for your OS, to a first voice chat.
+- `ops/install.sh` lets you skip the OpenClaw gateway: press Enter at the URL prompt, or leave `OPENCLAW_GATEWAY_URL` unset when running without prompts. Use this if you only want voice in DeepSeek Harness; Banter's own chat stays unconnected until you add a gateway to `config.json`.
+
+### Changed
+
+- A service's `ops.env.workingDirectory` may start with `~/`, which Banter and the install scripts resolve to your home folder. Registry snippets in the guides use `~/` again.
+- `ops/control-runner.sh` prints Tailscale's error when it can't serve Banter over https, and says when Tailscale isn't installed. Banter still starts on http either way.
+
+### Fixed
+
+- A shard deployed to a folder other than `~/services/banter` (`BANTER_SHARD_PROD`) runs from that folder. Its launchd agent had always run the shard from `~/services/banter`.
+- The example registries mark Kokoro as fast enough for conversation (`realtime: true`), so voice settings list its model and voices.
+
 ## 0.2.1
 
 ### Changed
