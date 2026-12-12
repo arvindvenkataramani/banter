@@ -2,7 +2,7 @@
 
 A conversational voice interface for agent harnesses, using fully private & self-hosted transcription and speech services of your choice.
 
-It hears when you have actually meant to finish speaking, cleans your speech of fillers, replies as the words are written, and lets you cut in mid-sentence. A control plane can start a speech model when a conversation needs it and unload it when it does not, across as many machines as you point it at.
+It can tell when you've finished speaking, removes filler words, starts speaking before the agent has finished writing its reply, and lets you interrupt. Speech models can start when a conversation needs them and unload when idle, on as many machines as you like.
 
 Built against [OpenClaw](https://docs.openclaw.ai/), and adaptable to other agent harnesses. A [plugin for DeepSeek Harness](docs/guide/plugins/dsh-voice/README.md) is available.
 
@@ -10,19 +10,19 @@ Built against [OpenClaw](https://docs.openclaw.ai/), and adaptable to other agen
 
 ## What it does
 
-**Banter is designed to have fast, natural-feeling conversations, with zero effort. Speech quality is defined by the speech models you choose to run / can afford, and can be run entirely off private models hosted anywhere.**
+**Banter is designed to have fast, natural-feeling conversations, with zero effort. Speech quality depends on the models you run, and they can all be private and self-hosted.**
 
 ### Features
 
-**Thoughtful turn-taking.** Most voice interfaces wait a fixed number of milliseconds for silence, so pausing to think cuts you off. Banter runs two ONNX models in the browser: Silero VAD decides when you are speaking, and pipecat's smart-turn decides whether you have finished a thought or merely paused. "I was thinking that…" and "I was thinking that." get different treatment. The reply streams back as audio while it is still being generated, and talking over it cuts the playback and starts a new turn. All this is tunable via `config.json`
+**Thoughtful turn-taking.** Most voice interfaces wait a fixed number of milliseconds for silence, so pausing to think cuts you off. Banter runs two ONNX models in the browser: Silero VAD decides when you are speaking, and pipecat's smart-turn decides whether you have finished a thought or merely paused. "I was thinking that…" and "I was thinking that." get different treatment. Banter starts speaking the reply while the agent is still writing it, and if you talk over it, it stops speaking and listens. You can tune all of this in `config.json`.
 
-**Simultaneous text chat.** Message history, streaming responses, tool calls as expandable cards, and a session list for switching between conversations. Voice is one input mode on that page; turn it off and an ordinary text client remains. There are limitations: it is not a full replacement for a text chat, and doesn't include features like steering, response queues, or file attachments/uploads. The UI is tuned to be a voice-first interface. Unlike the Discord integrations, you get simultaneous voice and text chats, with the ability to use text mid-conversation.
+**Simultaneous text chat.** Message history, streaming responses, tool calls as expandable cards, and a session list for switching between conversations. Turn voice off and it works as a plain text chat. It doesn't replace a full text client: there's no steering, response queue or file upload. The UI is tuned to be a voice-first interface. Unlike the Discord integrations, you can talk and type in the same conversation.
 
-**Full control over your speech and text data.** You install the speech-to-text and text-to-speech servers yourself, and the registry points at them by address, so your audio only ever reaches machines you run. The VAD and turn-detection models download once, verified against pinned SHA-256 hashes, and run in the browser from then on. You can send your audio anywhere, including ElevenLabs or OpenAI's transcription services, but Banter is built on a model where you never need to.
+**Full control over your speech and text data.** You run the speech-to-text and text-to-speech servers yourself, so your audio only goes to machines you control. The voice-activity and turn-detection models download once, are checked against pinned hashes, and then run in your browser. You can use hosted services like ElevenLabs or OpenAI if you want, but you never have to.
 
-**Services can start when needed and unload when idle.** A service whose `lifecycle` settings say so is demand-loaded: started on first use, health-checked until ready, evicted after a timeout. One machine can then host more models than it has memory to run at once. The services page shows health for everything in the registry, with manual start and stop.
+**Services can start when needed and unload when idle.** Services can be set to start on first use and stop after a period of inactivity, so one machine can host more models than it can hold in memory at once. The services page shows each service's health, and lets you start and stop them by hand.
 
-**Services can live anywhere.** A service is a registry entry with an address and a health path; the registry has no notion of what the service does. It can run on the same box, on another machine, or under something you manage yourself. Runners cover spawning a process, driving systemd or launchd, delegating to a service's own CLI, and health-checking something already running. Speech models are what this was built for, and anything answering HTTP can be registered alongside them.
+**Services can live anywhere.** To Banter, a service is just an address and a health-check URL. It can run on the same machine, on another one, or under a tool you manage yourself. Banter can start a service directly, through systemd or launchd, or with the service's own start and stop commands. It can also just monitor a service you run yourself. It was built for speech models, but any HTTP service can be registered too.
 
 **Nothing to install on client devices.** Banter ships a web manifest, so it can be saved to a phone's home screen and run standalone. An unattended mode enables a screen lock for hands-free use on phones.
 
@@ -42,16 +42,16 @@ cd banter
 ops/install.sh
 ```
 
-The script installs one thing: the Banter server (the control plane), which also serves Banter, the web app. It prompts for your gateway URL and token, runs the server as a service, and prints its address when it finishes. Open that address (`http://localhost:4200` unless you changed the port) for Banter. Typing works at once.
+The script installs the Banter server, which you open in a browser. It asks for your gateway URL and token, sets the server up to run as a service, and prints its address (`http://localhost:4200` by default). Text chat works right away.
 
-Two steps are separate, and optional:
+Two optional extras:
 
-- **Speech servers.** Voice needs them; text chat works without. Banter installs none. Install one from its folder's README ([`services/README.md`](services/README.md) lists them), then see [docs/guide/speech-servers.md](docs/guide/speech-servers.md) for CORS and for adding your own.
-- **The dsh plugin.** To use voice inside DeepSeek Harness, [docs/guide/plugins/dsh-voice/setup.md](docs/guide/plugins/dsh-voice/setup.md) builds and installs it, using the address the script printed.
+- **Speech servers.** Voice needs them; text chat works without. Banter doesn't install any. Each has its own README with install steps ([`services/README.md`](services/README.md) lists them), then see [docs/guide/speech-servers.md](docs/guide/speech-servers.md) for CORS and for adding your own.
+- **The dsh plugin.** To use voice inside DeepSeek Harness, follow [docs/guide/plugins/dsh-voice/setup.md](docs/guide/plugins/dsh-voice/setup.md) to build and install it. You'll need the address the script printed.
 
 An LLM or agent can follow [docs/guide/install.md](docs/guide/install.md) for you.
 
-> **Voice needs https, or localhost.** Browsers only give the microphone to a secure page. On the machine running the Banter server, `http://localhost:4200` works. From any other device, a phone or another computer, a plain `http://<lan-address>` page can chat by text, but voice can't start. Serve Banter over https for that: [docs/guide/remote-access.md](docs/guide/remote-access.md) shows how with Tailscale. The settings dialog warns when the page can't use the microphone.
+> **Voice needs https, or localhost.** Browsers only give the microphone to a secure page. On the machine running the Banter server, `http://localhost:4200` works. On a phone or another computer, a plain `http://<lan-address>` page supports text chat but not voice. Serve Banter over https for that: [docs/guide/remote-access.md](docs/guide/remote-access.md) shows how with Tailscale. The settings dialog warns when the page can't use the microphone.
 
 ## Documentation
 
@@ -66,18 +66,18 @@ Everything else is in the [documentation index](docs/README.md).
 
 ## Architecture
 
-Banter runs as a single server. It contains the **control plane** (the registry of services and machines, health checks, and starting speech services on demand) and serves the **web app**, the chat UI and the services page. Around it:
+Banter is one server. It runs the **control plane** (the registry of services and machines, health checks, and starting speech services on demand) and serves the **web app** (the chat UI and the services page). Around it:
 
 - **Voice engine** (`voice-engine/`): the voice loop (microphone, speech detection, turn-taking, playback). It runs in the browser, and is used by the web app and by the dsh plugin.
-- **Speech services** (`services/`): separate processes, adapters that put an OpenAI-compatible API in front of speech models. You choose the ones you want and register them; see [docs/guide/models.md](docs/guide/models.md) and [services/README.md](services/README.md), including the [faster-whisper](services/stt/faster-whisper/README.md), [Kokoro](services/tts/kokoro/README.md) and [fluid](services/fluid/README.md) adapters.
-- **Shard** (optional): another Banter server on a second machine, for services that need different hardware. It serves no web app, only the API the primary polls. See [docs/guide/shard.md](docs/guide/shard.md).
+- **Speech services** (`services/`): separate servers that give speech models an OpenAI-compatible API. Pick the ones you want and add them to the registry; see [docs/guide/models.md](docs/guide/models.md) and [services/README.md](services/README.md), including the [faster-whisper](services/stt/faster-whisper/README.md), [Kokoro](services/tts/kokoro/README.md) and [fluid](services/fluid/README.md) adapters.
+- **Shard** (optional): another Banter server on a second machine, for services that need different hardware. It has no web app; the main server polls its API. See [docs/guide/shard.md](docs/guide/shard.md).
 - **Plugins**: [OpenClaw voice-mode](docs/guide/plugins/openclaw.md) tells the agent it is being spoken to, and [dsh voice](docs/guide/plugins/dsh-voice/README.md) brings voice into DeepSeek Harness. The OpenClaw plugin is optional and only affects sessions opened from Banter; the dsh plugin is required for voice there and needs the Banter server running.
 
 The machines only need to reach each other; for voice from another device, see [remote access](docs/guide/remote-access.md). [docs/reference/architecture.md](docs/reference/architecture.md) has the full picture.
 
 ## Hardening
 
-This ships with defaults for one machine or a trusted network. A few things worth knowing before exposing it beyond your own machine:
+The defaults assume one machine or a trusted network. Before you expose Banter beyond that:
 
 - **Unauthenticated gateway on a bare deploy.** If `integrations.openclaw.gateway.token` is left as `"${OPENCLAW_GATEWAY_TOKEN}"` and the deployed service has no env file loading that variable, the placeholder resolves to nothing and the gateway connection goes unauthenticated (see [Configure it](docs/guide/install.md#configure-it)). Paste the real token for any deployed run, or confirm your env file is actually loaded.
 - **CORS on STT/TTS services.** The browser calls your speech servers cross-origin from Banter's own origin, so each one needs its CORS origins set to match — see the "CORS" section in [docs/reference/configuration.md](docs/reference/configuration.md#cors) and [docs/guide/speech-servers.md](docs/guide/speech-servers.md#cors). Leaving these wide open lets any page in a user's browser call your speech servers.
@@ -90,7 +90,7 @@ This ships with defaults for one machine or a trusted network. A few things wort
     proxy: { '/api': process.env.VITE_PROXY_TARGET ?? 'http://localhost:4200' },
   },
   ```
-  Don't commit a real hostname here if you plan to share the repo — it costs nothing to leak but it's still your infrastructure.
+  If you share your fork, don't commit your real hostname.
 
 ## Forking and customising
 
