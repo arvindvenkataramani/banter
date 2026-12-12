@@ -93,25 +93,31 @@ else
   GATEWAY_URL="${OPENCLAW_GATEWAY_URL:-}"
   GATEWAY_TOKEN="${OPENCLAW_GATEWAY_TOKEN:-}"
 
-  if [[ -z "$GATEWAY_URL" || -z "$GATEWAY_TOKEN" ]]; then
-    if [[ -t 0 ]]; then
-      echo ""
-      [[ -z "$GATEWAY_URL" ]]   && read -rp "OpenClaw gateway URL (e.g. wss://your-gateway.example.com): " GATEWAY_URL
-      [[ -z "$GATEWAY_TOKEN" ]] && read -rsp "OpenClaw gateway token: " GATEWAY_TOKEN && echo ""
-    else
-      die "no gateway URL/token supplied and this isn't an interactive session. Set OPENCLAW_GATEWAY_URL and OPENCLAW_GATEWAY_TOKEN, or run interactively."
-    fi
+  # The gateway is only needed for Banter's own chat. Someone using Banter only
+  # for the DeepSeek Harness voice plugin can leave it out.
+  if [[ -z "$GATEWAY_URL" && -t 0 ]]; then
+    echo ""
+    echo "Banter's chat talks to an OpenClaw gateway. If you only want voice in DeepSeek Harness, press Enter to skip."
+    read -rp "OpenClaw gateway URL (e.g. wss://your-gateway.example.com): " GATEWAY_URL
   fi
-
-  [[ -n "$GATEWAY_URL" ]]   || die "gateway URL cannot be empty"
-  [[ -n "$GATEWAY_TOKEN" ]] || die "gateway token cannot be empty"
+  if [[ -n "$GATEWAY_URL" && -z "$GATEWAY_TOKEN" ]]; then
+    if [[ -t 0 ]]; then
+      read -rsp "OpenClaw gateway token: " GATEWAY_TOKEN && echo ""
+    fi
+    [[ -n "$GATEWAY_TOKEN" ]] || die "a gateway URL needs a token too. Set OPENCLAW_GATEWAY_TOKEN, or run interactively."
+  fi
 
   TMP_CONFIG="$(mktemp)"
   jq --arg url "$GATEWAY_URL" --arg token "$GATEWAY_TOKEN" \
     '.integrations.openclaw.gateway.url = $url | .integrations.openclaw.gateway.token = $token' \
     "$CONFIG" > "$TMP_CONFIG"
   mv "$TMP_CONFIG" "$CONFIG"
-  log "Wrote gateway URL and token to $CONFIG."
+  if [[ -n "$GATEWAY_URL" ]]; then
+    log "Wrote gateway URL and token to $CONFIG."
+  else
+    NO_GATEWAY=1
+    log "No gateway set: Banter's chat won't connect until you add integrations.openclaw.gateway.url and token to $CONFIG."
+  fi
   SEEDED=1
 fi
 
@@ -173,9 +179,11 @@ esac
 
 echo ""
 log "Control plane is running: http://localhost:$BANTER_PORT"
-log "Your OpenClaw gateway refuses browser origins it doesn't list: add"
-log "\"http://localhost:$BANTER_PORT\" to gateway.controlUi.allowedOrigins in openclaw.json"
-log "(and any https://…ts.net origin you open the dashboard from), then restart the gateway."
+if [[ -z "${NO_GATEWAY:-}" ]]; then
+  log "Your OpenClaw gateway refuses browser origins it doesn't list: add"
+  log "\"http://localhost:$BANTER_PORT\" to gateway.controlUi.allowedOrigins in openclaw.json"
+  log "(and any https://…ts.net origin you open the dashboard from), then restart the gateway."
+fi
 
 if [[ -n "$SEEDED" ]]; then
   log "The example registry registers a speech-to-text and a text-to-speech server as process"

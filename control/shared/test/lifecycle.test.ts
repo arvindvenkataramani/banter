@@ -3,7 +3,7 @@
 
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { readEvents } from "../src/events";
 import { submit, clearExecutor, type TaskResult } from "../src/executor";
@@ -22,6 +22,7 @@ import {
   deriveRestartCmd,
   deriveEnableCmd,
   deriveDisableCmd,
+  expandHome,
 } from "../src/lifecycle";
 import type { Service } from "../../../shared/types";
 import type { RunFn, PollHealthFn, SpawnFn, ProbeFn } from "../src/tailscale";
@@ -78,6 +79,7 @@ class FakeNode {
   polls: { url: string; timeout: number; acceptsAnyResponse?: boolean }[] = [];
   spawned: string[][] = [];
   spawnEnvs: (Record<string, string> | undefined)[] = [];
+  spawnCwds: (string | undefined)[] = [];
   kills = 0;
   /** PIDs listening on the service's port, as lsof reports them. */
   listeners: string[] = [];
@@ -128,6 +130,7 @@ class FakeNode {
 
   spawnFn: SpawnFn = (cmd, opts) => {
     this.spawnEnvs.push(opts?.env);
+    this.spawnCwds.push(opts?.cwd);
     this.log.push("spawn");
     this.spawned.push(cmd);
     let exit!: (code: number) => void;
@@ -193,6 +196,22 @@ describe("commands each runner type issues", () => {
     const node = new FakeNode();
     await node.start(makeService({ ops: { env: { workingDirectory: "/tmp/test-svc", variables: { LOG_LEVEL: "debug" } } } }));
     expect(node.spawnEnvs).toEqual([{ LOG_LEVEL: "debug", PORT: "8080" }]);
+  });
+
+  it("runs a spawned process from its working directory, with a leading ~ resolved to the home directory", async () => {
+    const node = new FakeNode();
+    await node.start(makeService({ ops: { env: { workingDirectory: "~/services/stt/test" } } }));
+    expect(node.spawnCwds).toEqual([`${homedir()}/services/stt/test`]);
+  });
+
+  it.each([
+    ["~", "/home/u"],
+    ["~/a/b", "/home/u/a/b"],
+    ["/abs/~/x", "/abs/~/x"],
+    ["~other/x", "~other/x"],
+    ["rel/x", "rel/x"],
+  ])("expandHome(%p) is %p", (input, expected) => {
+    expect(expandHome(input, "/home/u")).toBe(expected);
   });
 
   it("runs enable, disable and restart through those commands", async () => {

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Template. `__HOME__` is substituted with the deploying user's home
-     directory by ops/render-plist.sh; shard-deploy.sh renders and installs
-     the result. launchd has no equivalent of systemd's %h and will not expand ~
-     or $HOME, so the installed file must carry absolute paths — but the tracked
-     one does not have to. Do not install this file directly. -->
+<!-- Template. ops/render-plist.sh fills in the placeholders: HOME with the
+     deploying user's home directory, and PROD, LIVE_DIR, REGISTRY and EVENTS
+     with the shard paths shard-deploy.sh resolves from ops/deploy-env.sh, so
+     a custom BANTER_SHARD_PROD reaches the running shard. launchd has no
+     equivalent of systemd's %h and will not expand ~ or $HOME, so the
+     installed file must carry absolute paths. Do not install this file
+     directly. -->
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -12,11 +14,11 @@
 
   <key>ProgramArguments</key>
   <array>
-    <string>__HOME__/services/banter/control/control-shard/ops/shard-runner</string>
+    <string>__PROD__/control/control-shard/ops/shard-runner</string>
   </array>
 
   <key>WorkingDirectory</key>
-  <string>__HOME__/services/banter/control/control-shard</string>
+  <string>__PROD__/control/control-shard</string>
 
   <key>RunAtLoad</key>
   <true/>
@@ -34,10 +36,16 @@
   <dict>
     <key>PATH</key>
     <string>__HOME__/.bun/bin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin</string>
-    <!-- The live registry sits at the top of the deployment folder: a deploy
-         replaces only the code folders inside it and merges into this file. -->
+    <!-- shard-runner runs the shard from PLATFORM_DIR, and the shard reads its
+         live directory, registry and event log from these. -->
+    <key>PLATFORM_DIR</key>
+    <string>__PROD__</string>
+    <key>BANTER_SHARD_LIVE_DIR</key>
+    <string>__LIVE_DIR__</string>
     <key>BANTER_SHARD_REGISTRY_PATH</key>
-    <string>__HOME__/services/banter/registry.json</string>
+    <string>__REGISTRY__</string>
+    <key>BANTER_SHARD_EVENTS_PATH</key>
+    <string>__EVENTS__</string>
   </dict>
 </dict>
 </plist>

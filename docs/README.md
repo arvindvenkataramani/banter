@@ -17,7 +17,7 @@ Setting up and using Banter, in the order most installs need it.
 | Page | What it covers |
 |---|---|
 | [install.md](guide/install.md) | The install script, the same steps by hand, installing as a service on each OS, where it installs, uninstalling |
-| [speech-servers.md](guide/speech-servers.md) | Connecting speech servers: the example registry, CORS, adding another server, fluid as an Apple Silicon option, and servers known to run on Linux |
+| [speech-servers.md](guide/speech-servers.md) | Connecting speech servers: CORS, adding another server, fluid as an Apple Silicon option, and servers known to run on Linux |
 | [stt.md](guide/stt.md) | Registry and config snippets per speech-to-text server |
 | [tts.md](guide/tts.md) | Registry and config snippets per text-to-speech server |
 | [models.md](guide/models.md) | Which speech models exist, what each needs, and which servers run them |
@@ -25,7 +25,7 @@ Setting up and using Banter, in the order most installs need it.
 | [shard.md](guide/shard.md) | Adding a worker machine that runs its own control plane |
 | [remote-access.md](guide/remote-access.md) | Reaching Banter from outside your network, and why `https`; Tailscale as one way |
 | [ios.md](guide/ios.md) | Voice on iPhone and iPad |
-| [operations.md](guide/operations.md) | Running a deployment: where things live, logs, restarts, backups |
+| [operations.md](guide/operations.md) | Running a deployment: where things live, logs, restarts |
 | [adapting.md](guide/adapting.md) | Putting Banter's voice in front of another agent harness, or reusing the voice pipeline elsewhere |
 | [plugins/openclaw.md](guide/plugins/openclaw.md) | The OpenClaw voice-mode plugin |
 | [plugins/dsh-voice/](guide/plugins/dsh-voice/README.md) | The dsh voice plugin: controls, [setup](guide/plugins/dsh-voice/setup.md) and [settings](guide/plugins/dsh-voice/settings.md) |

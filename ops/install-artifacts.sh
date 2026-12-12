@@ -121,9 +121,10 @@ install_service_artifacts() {
     local id wd
     id="$("$JQ" -r '.id' <<<"$entry")"
     wd="$("$JQ" -r '.wd' <<<"$entry")"
+    [[ "$wd" == "~" || "$wd" == "~/"* ]] && wd="$HOME${wd:1}"
 
     if [[ "$wd" != /* ]]; then
-      echo "[install] $id: error: no absolute ops.env.workingDirectory to install into; skipped" >&2
+      echo "[install] $id: error: ops.env.workingDirectory must be a full path or start with ~/ to install into; skipped" >&2
       failed=1
       continue
     fi

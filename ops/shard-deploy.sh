@@ -191,7 +191,11 @@ mkdir -p "$LAUNCHD_AGENTS_DIR"
 # installed copy is rendered with this machine's home directory.
 bash "$OPS_DIR/render-plist.sh" \
   "$SRC/ops/launchd/com.banter.control-shard.plist.template" \
-  "$LAUNCHD_AGENTS_DIR/${SHARD_LABEL}.plist"
+  "$LAUNCHD_AGENTS_DIR/${SHARD_LABEL}.plist" \
+  "PROD=$PROD" \
+  "LIVE_DIR=$BANTER_SHARD_LIVE_DIR" \
+  "REGISTRY=$BANTER_SHARD_REGISTRY_PATH" \
+  "EVENTS=$BANTER_SHARD_EVENTS_PATH"
 
 echo "[shard-deploy] Starting control shard..."
 launchctl bootstrap "gui/$UID_NUM" "$LAUNCHD_AGENTS_DIR/${SHARD_LABEL}.plist" 2>/dev/null || true

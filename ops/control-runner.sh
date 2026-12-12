@@ -19,11 +19,20 @@ if [[ -z "$BANTER_CONTROL_PORT" || "$BANTER_CONTROL_PORT" == "null" ]]; then
   exit 1
 fi
 
-# Clear stale Tailscale Serve bindings
-tailscale serve --bg --https="$BANTER_CONTROL_PORT" off 2>/dev/null || true
-
-# Set up Tailscale Serve
-tailscale serve --bg --https="$BANTER_CONTROL_PORT" localhost:"$BANTER_CONTROL_PORT" 2>/dev/null || true
+# Serve Banter over https on the tailnet when Tailscale is installed. A failure
+# doesn't stop Banter, which still answers on http, but it is reported, since
+# the page then can't use the microphone from another device.
+if command -v tailscale >/dev/null 2>&1; then
+  # Clear a stale binding; there is often none, so its error is not reported.
+  tailscale serve --bg --https="$BANTER_CONTROL_PORT" off >/dev/null 2>&1 || true
+  if ! serve_out=$(tailscale serve --bg --https="$BANTER_CONTROL_PORT" localhost:"$BANTER_CONTROL_PORT" 2>&1); then
+    echo "[control-runner] warning: Tailscale Serve failed, so Banter is on http only:" >&2
+    echo "$serve_out" | sed 's/^/[control-runner]   /' >&2
+    echo "[control-runner] Check that Tailscale is running and your tailnet has MagicDNS and HTTPS certificates on; see docs/guide/remote-access.md." >&2
+  fi
+else
+  echo "[control-runner] Tailscale not installed; serving on http only."
+fi
 
 # Managed services run their startCmd/healthCmd through `sh -c`, inheriting this
 # process's PATH. systemd's user PATH omits the Homebrew prefixes, so a registry
