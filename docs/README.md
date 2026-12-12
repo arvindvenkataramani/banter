@@ -25,7 +25,7 @@ Setting up and using Banter, in the order most installs need it.
 | [shard.md](guide/shard.md) | Adding a worker machine that runs its own control plane |
 | [remote-access.md](guide/remote-access.md) | Reaching Banter from outside your network, and why `https`; Tailscale as one way |
 | [ios.md](guide/ios.md) | Voice on iPhone and iPad |
-| [operations.md](guide/operations.md) | Running a deployment: where things live, logs, restarts, backups |
+| [operations.md](guide/operations.md) | Running a deployment: where things live, logs, restarts |
 | [adapting.md](guide/adapting.md) | Putting Banter's voice in front of another agent harness, or reusing the voice pipeline elsewhere |
 | [plugins/openclaw.md](guide/plugins/openclaw.md) | The OpenClaw voice-mode plugin |
 | [plugins/dsh-voice/](guide/plugins/dsh-voice/README.md) | The dsh voice plugin: controls, [setup](guide/plugins/dsh-voice/setup.md) and [settings](guide/plugins/dsh-voice/settings.md) |
