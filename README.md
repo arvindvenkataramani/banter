@@ -98,8 +98,6 @@ Published as-is and only occasionally maintained (roughly every six months); iss
 
 ## Status and license
 
-Published as-is and only occasionally maintained; no support implied. See [Forking and customising](#forking-and-customising) for what to expect if you open an issue or a PR.
-
 **Apache-2.0** — see `LICENSE` for the terms and `NOTICE` for attribution. In short, for the code in this repository:
 
 - **Use it** for anything, including commercially, privately, or as part of a product you sell. No fee, no permission needed, no obligation to publish what you build.
