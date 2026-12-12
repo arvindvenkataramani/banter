@@ -5,7 +5,7 @@ Build the plugin, install it into a dsh profile, and start dsh. Tested with dsh 
 ## Prerequisites
 
 - **A running Banter server with speech services, reachable at the Banter server URL in the plugin's settings.** The plugin is required to use Banter's voice from DeepSeek Harness, and it is the only way to get voice there. It takes its speech recognition and speech synthesis from Banter, so register at least one speech-to-text and one text-to-speech server there: [install Banter](../../install.md) first, then [connect speech servers](../../speech-servers.md). The plugin's speech traffic and the starting of speech services go through that server. Without it, turning voice on fails and the voice button shows the error colour.
-- **A checkout of this repository** with its dependencies installed (`bun install` at the repo root, which [the install script](../../install.md#install-script) also runs).
+- **A checkout of this repository** with its dependencies installed (`bun install` at the repo root, which [the install script](../../install.md#step-1-install-banter) also runs).
 - **[Bun](https://bun.sh)** to build and install the plugin, **pnpm**, which dsh's plugin command uses, and **Node.js** for `npx`.
 - **A browser that allows the microphone** on the dsh page. `localhost` and `127.0.0.1` count as secure; see [the https note](../../install.md).
 
@@ -37,7 +37,7 @@ Start dsh, then enter the Banter server URL on the plugin's page in **Plugins**.
 
 ### The Banter server URL
 
-It is the address you open Banter at: the Banter server serves the web app and the speech relay from the same address. [The install script](../../install.md#install-script) prints it when it finishes (`http://localhost:4200` unless you changed the port), and it is the address you type into your browser to open Banter. Use the same address in the install command above.
+It is the address you open Banter at: the Banter server serves the web app and the speech relay from the same address. [The install script](../../install.md#step-1-install-banter) prints it when it finishes (`http://localhost:4200` unless you changed the port), and it is the address you type into your browser to open Banter. Use the same address in the install command above.
 
 ### What install writes
 

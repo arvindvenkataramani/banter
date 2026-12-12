@@ -1,72 +1,113 @@
 # Install
 
-How to get the the Banter server running and kept running: the install script, the same steps by hand, installing as a service on each OS, where everything lands, and uninstalling. Speech servers are a separate step; see [speech-servers.md](speech-servers.md).
+This page takes you from a fresh clone to a voice chat that runs entirely on your own machines, in three steps:
+
+1. **[Install Banter](#step-1-install-banter)**, the server you open in a browser. Text chat works once this is done.
+2. **[Set up speech](#step-2-set-up-speech)**: one speech-to-text (STT) server and one text-to-speech (TTS) server. Choose one of each for your OS and install it, or connect servers you already run.
+3. **[Open Banter and talk](#step-3-talk).** To talk from a phone or another computer, you also need https.
 
 An LLM or agent can follow this page for you: point it here and ask it to run the steps.
 
-The control plane needs no speech server to start. Until one is registered, voice does nothing and typing still works.
+> **Voice needs https, or localhost.** Browsers only give the microphone to a secure page. On the machine running Banter, `http://localhost:4200` works. From a phone or another computer, a plain `http://<lan-address>` page can chat by text, but voice can't start. If you'll talk to Banter from anywhere but that machine, plan to serve it over https; [remote-access.md](remote-access.md) shows how with Tailscale. The settings dialog warns when the page can't use the microphone.
 
-> **Voice needs https, or localhost.** Browsers only give the microphone to a secure page. On the machine running the Banter server, `http://localhost:PORT` works. From any other device, a phone or another computer, a plain `http://<lan-address>` page can chat by text, but voice can't start. Plan to serve Banter over https if you'll talk to it from anywhere but that machine; [remote-access.md](remote-access.md) shows how with Tailscale. The settings dialog warns when the page can't use the microphone.
+## Before you start
 
-## Prerequisites
+- **[Bun](https://bun.sh)**, which runs Banter. Banter is developed against 1.3.x.
+- **`jq`**. The install script and Banter's start script both use it.
+- **`lsof`**. Banter uses it to stop services and free ports. Minimal distros (Debian netinst, Alpine, most containers) don't include it.
+- **An [OpenClaw](https://github.com/openclaw/openclaw) gateway**, and its URL and token.
+- **Linux with systemd, or macOS.** On macOS the script starts Banter but doesn't keep it running after a restart; see [macOS, or Linux without systemd](#macos-or-linux-without-systemd). For Linux without systemd, follow [Manual setup](#manual-setup). Native Windows isn't supported; see [Windows](#windows).
 
-- **[Bun](https://bun.sh)**, the runtime for everything here. Developed against 1.3.x.
-- **`jq`**, which `control-runner.sh` uses to read the port out of the registry and which the install script uses to seed the registry.
-- **`lsof`**, which the control plane and shard use to stop a service by the port it listens on, and a few scripts use to find or free a port. It is not installed by default on minimal distros (Debian netinst, Alpine, most containers); everything else here is usually already present.
-- **An [OpenClaw](https://github.com/openclaw/openclaw) gateway** to talk to.
-- **systemd**, for the Linux path below. macOS and Linux without systemd use the fallback described under [Install as a service](#install-as-a-service).
+The speech servers in step 2 need Python. Each one's README lists the version.
 
-Banter defaults to plain `http`, which suits one machine or a trusted home network. On your own network a LAN address is enough for text. Voice from any device other than the one running the Banter server needs a secure page (`https`; `localhost` only works on that machine), so serve Banter over `https` for that; [Tailscale](https://tailscale.com) is one way to get it, covered in [remote-access.md](remote-access.md).
-
-Speech servers bring their own prerequisites. The Banter server needs none of them to run itself.
-
-## Clone it
+## Step 1: install Banter
 
 ```bash
 git clone https://github.com/arvindvenkataramani/banter.git
 cd banter
-```
-
-## Install script
-
-`ops/install.sh` takes a fresh clone to a running, reachable control plane in one step: dependencies, model assets, config, and installing it as a service on Linux or macOS.
-
-```bash
 ops/install.sh
 ```
 
-Run it from the repo root. It:
+Run the script from the repo root. It asks for your OpenClaw gateway URL (for example `wss://your-gateway.example.com`) and token. To run it without prompts, set `OPENCLAW_GATEWAY_URL` and `OPENCLAW_GATEWAY_TOKEN` first.
 
-1. checks that `bun` and `jq` exist, and that the OS is Linux with `systemctl` or macOS;
-2. runs `bun install`, and in a git checkout enables the tracked git hooks (`core.hooksPath = scripts/git-hooks`);
-3. re-verifies the browser's VAD and turn-detection model assets against their pinned hashes (`cd dashboard && bun run setup`); a failure is reported and the install continues;
-4. creates `registry.json` and `config.json` at the top of the deployment folder from the shipped examples, unless either file already exists, in which case both are left as they are;
-5. in the registry it seeds, expands a leading `~/` in each service's `ops.env.workingDirectory` to your home directory, and fills every `*_CORS_ORIGINS` variable it finds with `http://localhost` and `http://127.0.0.1` on the control plane's port and on Vite's `5173` (see [speech-servers.md](speech-servers.md#cors));
-6. when it has just created `config.json`, prompts for your OpenClaw gateway URL and token and writes them to it, or reads them from `OPENCLAW_GATEWAY_URL` and `OPENCLAW_GATEWAY_TOKEN` for a non-interactive run;
-7. deploys: on Linux it enables linger and runs `ops/control-deploy.sh`; on macOS it runs `control-deploy.sh`, whose systemd step is expected to fail, then starts `control-runner.sh` in the background with its output in `$BANTER_PROD/install-run.log` (that process does not survive a reboot or logout; see [macOS, or Linux without systemd](#macos-or-linux-without-systemd));
-8. waits for `/api/health` on the control plane's port, then prints the address to open Banter at and the gateway origin to allow.
+It asks only when it creates your config files. If `config.json` or `registry.json` already exists in the install folder (`~/services/banter` by default), the script leaves both as they are and doesn't ask.
 
-The script installs no speech servers and no Python packages. Each speech server's own README says how to install it; see [speech-servers.md](speech-servers.md).
+When it finishes, it prints the address to open Banter at: `http://localhost:4200` unless you changed the port.
 
-Your OpenClaw gateway refuses browser origins it does not list. Add `http://localhost:PORT` to `gateway.controlUi.allowedOrigins` in the gateway's config, plus every other origin you open Banter from (an `https://…ts.net` name, a LAN address), then restart the gateway. See [configuration.md](../reference/configuration.md#cors).
+- **On Linux**, Banter runs as a systemd user service. It starts when the machine boots and keeps running when you're not logged in.
+- **On macOS**, Banter runs in the background until you log out or restart. To keep it running, see [macOS, or Linux without systemd](#macos-or-linux-without-systemd).
 
-The rest of this page is the same steps by hand, for anything the script does not cover for your setup or when something goes wrong and you want to see where.
+The script writes your gateway details into `config.json`, and creates `registry.json` with faster-whisper and Kokoro already registered. It doesn't install any speech server, and it doesn't choose one for your OS: it prints the same pointers on every machine. Step 2 covers choosing.
+
+### Allow Banter's address in your gateway
+
+Your OpenClaw gateway refuses browser connections from addresses it doesn't list, so Banter can't reach it until you add Banter's address.
+
+In the gateway's config (`openclaw.json`), add `http://localhost:4200` to `gateway.controlUi.allowedOrigins`. Add every other address you'll open Banter from too, such as an `https://…ts.net` name or a LAN address. Then restart the gateway.
+
+Text chat now works: open `http://localhost:4200` on this machine.
+
+To go further: [the minimum config](../reference/configuration.md#the-minimum), [every config field](../reference/configuration.md#field-reference), and [how both allowlists work](../reference/configuration.md#cors).
+
+## Step 2: set up speech
+
+Voice needs one speech-to-text (STT) server and one text-to-speech (TTS) server. Banter doesn't install them: choose one of each for your machine, install it, and register it. Text chat works without them.
+
+| Your machine | STT | TTS |
+|---|---|---|
+| Linux | [faster-whisper](stt.md#faster-whisper) (CPU or NVIDIA GPU) | [Kokoro](tts.md#kokoro) or [NeuTTS Air](tts.md#neutts-air) |
+| Mac, Apple Silicon | [fluid-stt](stt.md#fluid-stt) (macOS 15+), [Whisper (MLX)](stt.md#whisper-mlx), or faster-whisper (CPU only on a Mac) | [fluid-tts](tts.md#fluid-tts) (macOS 15+) or Kokoro |
+| Mac, Intel | faster-whisper | Kokoro |
+| Windows | Untested; see [Windows](#windows) for our best guess. | |
+
+Each link goes to that server's install steps and the registry and config snippet that turns it on. [models.md](models.md) compares the models in more detail.
+
+**faster-whisper and Kokoro are already registered and selected.** If you choose them, install each into the folder its README uses (`~/services/stt/faster-whisper` and `~/services/tts/kokoro`) and there is nothing to configure. Download faster-whisper's model once by hand first, with the command in [its README](../../services/stt/faster-whisper/README.md#install): it's over a gigabyte, and a first start that has to download it can take longer than Banter waits for the server. Banter starts each of these servers the first time a conversation needs it, and stops it after 30 minutes without use.
+
+Any other choice needs its registry entry added and `config.json` pointed at it, as its section shows.
+
+**A speech server you already run** works if it serves the OpenAI speech or transcription API: register it as in [Adding another server](speech-servers.md#adding-another-server). Your browser calls it directly, so it must allow Banter's address in its [CORS](speech-servers.md#cors) settings. Banter sends no API key, so a hosted API that needs one, such as OpenAI's, can't be used yet.
+
+**Speech on another machine:** see [shard.md](shard.md).
+
+To change the voice, see [voices-and-models.md](voices-and-models.md#changing-the-default-voice).
+
+## Step 3: talk
+
+Open `http://localhost:4200` on the machine running Banter. Press the voice button in the message box ("Turn voice on") and allow the microphone when the browser asks.
+
+The first time, Banter has to start both speech servers, so voice can take a minute or more to come up. After that, it listens, tells when you've finished speaking, and starts speaking before the agent has finished writing its reply. Talk over it and it stops speaking and listens.
+
+If a speech server shows healthy on the services page but voice fails, check [CORS](speech-servers.md#cors) first.
+
+### From a phone or another computer
+
+Browsers only allow the microphone on a secure page. `http://localhost` counts, but only on the machine running Banter. From any other device, a plain `http://<lan-address>` page works for text chat, but voice can't start.
+
+To talk from another device, serve Banter over https. [remote-access.md](remote-access.md) shows how with Tailscale. Every new address you open Banter from also needs adding to:
+
+- the gateway's `gateway.controlUi.allowedOrigins` ([above](#allow-banters-address-in-your-gateway)), and
+- every speech server's CORS allowlist ([speech-servers.md](speech-servers.md#cors)).
+
+On iPhone and iPad, see [ios.md](ios.md).
+
+---
+
+The rest of this page is for when the install script doesn't fit your setup, or something goes wrong.
 
 ## Manual setup
 
-### Set up the control plane
-
-Run these on the control-plane machine.
+The script's steps, by hand. Run these on the machine that will run Banter.
 
 ```bash
 bun install
 ```
 
-The browser's VAD and turn-detection model assets are committed to the repo, so there is nothing to download here. `cd dashboard && bun run setup` re-verifies them against their pinned hashes.
+The browser's speech-detection and turn-detection models are committed to the repo, so there is nothing to download. `cd dashboard && bun run setup` checks them against their pinned hashes.
 
 ### Configure it
 
-`ops/install.sh` creates the two live config files at the top of the deployment folder (`~/services/banter` by default). To create them by hand:
+Create the two config files in the install folder (`~/services/banter` by default):
 
 ```bash
 mkdir -p ~/services/banter
@@ -74,11 +115,16 @@ cp control/control-plane/data/registry.example.json ~/services/banter/registry.j
 cp control/control-plane/data/config.example.json    ~/services/banter/config.json
 ```
 
-Edit `~/services/banter/config.json` to point at your OpenClaw gateway (`integrations.openclaw.gateway.url` and `token`). The example `registry.json` is enough to get the control plane itself running; speech services are added after the control plane is up. [configuration.md](../reference/configuration.md) covers the minimum needed and how to add more.
+In `config.json`, set `integrations.openclaw.gateway.url` and `token` to your gateway's. The example `registry.json` is enough to start Banter; step 2 above covers speech. [configuration.md](../reference/configuration.md) has the minimum and every field.
 
-The token may be written as `"${OPENCLAW_GATEWAY_TOKEN}"` rather than pasted in, in which case it is read from the environment at the point of use. The deployed service loads no environment file, so a placeholder there resolves to nothing and the gateway goes unauthenticated. Paste the value for a deployed run. Only `control-dev` reads an environment file, `$BANTER_PROD/.env.secrets`, which lives outside the repo.
+**Paste the token itself.** `config.json` accepts `"${OPENCLAW_GATEWAY_TOKEN}"` in place of the token, read from the environment. But the installed service loads no environment file, so the placeholder resolves to nothing and Banter connects to the gateway without a token. Only the dev server (`bun run control-dev`) reads an environment file, `$BANTER_PROD/.env.secrets`, outside the repo.
 
-Hand-copying skips the two things the install script does to a fresh registry: expanding `~/` in working directories (nothing downstream expands it) and filling the `*_CORS_ORIGINS` variables. Do both by hand, or run the script's `jq` step from `ops/install.sh`.
+The script makes two fixes to the example registry. Make them yourself in `~/services/banter/registry.json`, or run the `jq` command from `ops/install.sh`:
+
+- Replace the leading `~/` in each service's `ops.env.workingDirectory` with your home directory's full path. Nothing expands `~` there.
+- Set every `*_CORS_ORIGINS` variable to the addresses you open Banter from. The script uses `http://localhost` and `http://127.0.0.1`, each on Banter's port and on `5173` (the dev server's port). See [speech-servers.md](speech-servers.md#cors).
+
+Then install Banter as a service, below.
 
 ## Install as a service
 
@@ -87,60 +133,72 @@ This is the only step that differs by OS.
 ### Linux with systemd
 
 ```bash
-loginctl enable-linger $USER   # once per machine: keeps the service running
-                               # when you are not logged in
+loginctl enable-linger $USER   # once per machine: keeps Banter running when you're not logged in
 ops/control-deploy.sh
 ```
 
-`control-deploy.sh` builds the web app, installs a systemd **user** unit, and starts it. Afterwards `ops/control-start.sh` and `control-stop.sh` control it, and re-running `control-deploy.sh` picks up code changes.
+`control-deploy.sh` builds the web app, installs a systemd user unit, and starts it. After that, `ops/control-start.sh` and `ops/control-stop.sh` start and stop it. Run `control-deploy.sh` again to pick up code changes.
 
 ### macOS, or Linux without systemd
 
-This path is untested. The deployed tree is a plain directory that starts from one script, so the steps below follow from the scripts, but the supervisor is yours to set up.
+This path is untested; the steps below follow from the scripts.
 
-`control-deploy.sh` builds, copies, and installs dependencies portably, then calls `systemctl --user` to register and start the unit. Without systemd it fails there, at its own `daemon-reload`, `enable` and `restart` calls, after `control-install-services.sh` has finished. That script skips its own systemd calls when `systemctl` is absent, so the deployed tree and any installed service artifacts are in place. So let the deploy run, then supervise the result yourself:
+Run the deploy. It fails at its systemd step. That's expected: everything else is in place. Then start Banter in the foreground to check it serves:
 
 ```bash
-ops/control-deploy.sh || true   # expected to fail at the systemd step
-~/services/banter/ops/control-runner.sh   # foreground, to check it serves
+ops/control-deploy.sh || true             # expected to fail at the systemd step
+~/services/banter/ops/control-runner.sh   # foreground; Ctrl+C stops it
 ```
 
-`ops/install.sh` does the same on macOS and then starts `control-runner.sh` in the background with `nohup`.
+On macOS, `ops/install.sh` does the same, then leaves `control-runner.sh` running in the background with its output in `~/services/banter/install-run.log`. That process stops when you log out or restart.
 
-`control-runner.sh` reads the port from the registry, registers with Tailscale Serve if Tailscale is present (skipped silently otherwise), and execs bun. Ctrl+C stops it. To keep it running across logouts and reboots, point a supervisor at that script: a launchd agent on macOS, or whatever you use elsewhere. It reads the `deploy.conf` that a deploy copies beside it, so a custom `BANTER_PROD` needs nothing set in its environment.
+To keep Banter running, set up a supervisor to run `~/services/banter/ops/control-runner.sh`: a launchd agent on macOS, or whatever you use elsewhere. Banter ships no launchd agent for this. `ops/systemd/banter.service.template` shows what the systemd unit does, as a reference for writing one. If you installed to a custom folder, the script reads it from `deploy.conf`, so the supervisor needs no extra environment.
 
-`ops/systemd/banter.service.template` is the systemd unit before rendering; `__PROD__` and `__UNIT__` are substituted at install time. It is a reference for what a launchd plist needs to do.
+If Tailscale is installed, `control-runner.sh` also serves Banter over https on your tailnet; without Tailscale it skips that.
 
 ### Windows
 
-Every script here is bash calling `systemctl`, `loginctl` and `lsof`, so native Windows needs all of that replaced. WSL2 with systemd enabled (`systemd=true` in `/etc/wsl.conf`) is Linux with systemd, so the Linux path applies there.
+Banter hasn't been tested on Windows. This is our best guess at what it needs.
 
-Banter is served over HTTP to a browser, so the client can be any OS no matter where the control plane runs.
+Banter's scripts need Linux or macOS, so on Windows, run Banter inside WSL2 (Windows Subsystem for Linux, a Linux system that runs inside Windows; install it with `wsl --install`). Turn on systemd there by adding `systemd=true` under `[boot]` in `/etc/wsl.conf`, then follow this page's Linux steps inside WSL2.
 
-## Where it installs
+For speech, either run the servers inside WSL2 too, using the Linux row in [step 2](#step-2-set-up-speech), or run them directly on Windows. faster-whisper's README says it runs on Windows, the `kokoro` package documents a Windows install, and [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI) runs on Windows and serves the OpenAI speech API. A server running on Windows itself is registered as an `external` service ([Choosing a runner](../reference/configuration.md#choosing-a-runner)), and Banter inside WSL2 must be able to reach it, which depends on WSL2's network settings.
 
-The deploy tree defaults to `~/services/banter` and is a **copy**: the repo is the source, and that tree is what runs. `config.json`, `registry.json`, `shipped/` and `state/` sit at the top of the folder, and a deploy never replaces them: it merges the repo's `*.example.json` into the live files field by field, keeping what you or Banter changed and stopping, with the fields named, if both sides changed the same one. See [configuration.md](../reference/configuration.md#deployment).
+You can open Banter from a browser on any OS, whatever machine runs it.
 
-To install somewhere else, set it once in a config file:
+## Installing somewhere else
+
+Banter installs to `~/services/banter`. That folder is a **copy**: the repo is the source, and the folder is what runs. To install somewhere else, create a config file:
 
 ```bash
 cp ops/deploy.conf.example ops/deploy.conf
 ```
 
-Uncomment `BANTER_PROD` and `BANTER_UNIT` there and every script picks them up: deploy, start, stop, uninstall. `deploy.conf` is untracked, so the setting is yours. It stays in the checkout's `ops/` because it names the folder, and each deploy copies it into the deployed `ops/`. Set both together: a second install on one machine needs its own directory *and* its own unit name, or `systemctl --user restart banter` acts on whichever one holds the name. A custom directory with the default unit name `banter` is refused rather than half-applied; a custom unit name with the default directory is allowed.
+Uncomment `BANTER_PROD` (the folder) and `BANTER_UNIT` (the systemd unit name) and set both. Every script reads them: install, deploy, start, stop and uninstall. `deploy.conf` is untracked, so the setting stays on this machine.
 
-### Which files to edit
+Set both together. Two installs on one machine need different folders *and* different unit names, or `systemctl --user restart banter` acts on whichever install holds the name. The scripts refuse a custom folder with the default unit name `banter`. A custom unit name with the default folder is allowed.
 
-Registry and config edits go in the two files in the *deployed* folder, not in the repo you cloned:
+## Which files to edit
+
+Edit the config files in the *installed* folder, not the repo you cloned:
 
 ```
 ~/services/banter/registry.json
 ~/services/banter/config.json
 ```
 
-That folder is what runs; the repo is only its source. Editing the repo's `*.example.json` files changes nothing until you deploy, and a deploy merges them into the deployed files rather than overwriting them. If you set `BANTER_PROD` in `ops/deploy.conf`, use that path instead. A server that runs on a shard machine has its entry in that shard's own `registry.json`, at the top of the shard's deployment folder; see [shard.md](shard.md).
+Use your `BANTER_PROD` path instead if you set one. Editing the repo's `*.example.json` files changes nothing until you deploy. A deploy then merges them into your files field by field: it keeps what you or Banter changed, and stops, naming the fields, if both sides changed the same one. See [Deployment](../reference/configuration.md#deployment).
 
-[ops/README.md](../../ops/README.md) indexes the rest of the install and run scripts, including `service-control.sh` for driving services by hand when the control API is not available.
+A speech server on another machine has its entry in that machine's own `registry.json`; see [shard.md](shard.md).
+
+[ops/README.md](../../ops/README.md) lists the other install and run scripts, including `service-control.sh` for starting and stopping services by hand when Banter's API isn't available.
+
+## Troubleshooting the install
+
+- **"model asset verification failed"**: one of the browser's speech-detection or turn-detection model files is missing or damaged, and voice may not work. The install carries on. Run `cd dashboard && bun run setup` to see which file failed.
+- **"control plane did not come up"**: on Linux, check `systemctl --user status banter` and `journalctl --user -u banter`. On macOS, check `~/services/banter/install-run.log`.
+- **"systemd (systemctl) not found"**: you're on Linux without systemd. Follow [Manual setup](#manual-setup).
+- **The script didn't ask for your gateway details**: a `config.json` or `registry.json` already exists in the install folder, so it left both alone. Edit `config.json` yourself; see [Configure it](#configure-it).
 
 ## Uninstalling
 
@@ -148,11 +206,10 @@ That folder is what runs; the repo is only its source. Editing the repo's `*.exa
 ops/control-uninstall.sh
 ```
 
-This reverses what `control-deploy.sh` installed: it tears down the Tailscale Serve binding, stops and removes the systemd unit (without systemd, it stops the running `control-runner.sh` process directly, since there is no unit to remove), and deletes the deployment folder `$BANTER_PROD`, including `config.json`, `registry.json` and `state/`. Copy them out first to keep them. `ops/shard-uninstall.sh` does the same for a shard's folder. Run `control-deploy.sh` again afterward to reinstall.
+This stops Banter, removes its systemd unit, removes its Tailscale https address, and deletes the install folder, including `config.json`, `registry.json` and `state/`. Copy them out first to keep them. Without systemd, it stops the running `control-runner.sh` instead. `ops/shard-uninstall.sh` does the same on a shard machine. To reinstall, run `ops/control-deploy.sh` again.
 
 ## Next
 
-- [speech-servers.md](speech-servers.md): connect speech servers.
-- [configuration.md](../reference/configuration.md): the minimum config and every field.
-- [ios.md](ios.md): voice on iPhone and iPad.
-- [plugin.md](plugins/openclaw.md): the OpenClaw voice-mode plugin.
+- [operations.md](operations.md): running and updating Banter.
+- [plugins/openclaw.md](plugins/openclaw.md): the OpenClaw voice-mode plugin.
+- [configuration.md](../reference/configuration.md): every config field.
