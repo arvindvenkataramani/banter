@@ -17,7 +17,7 @@ For more choices on Linux, see [Speech servers on Linux](speech-servers.md#linux
 
 Banter doesn't care which model or framework a server uses. It can use any server that:
 
-1. serves the OpenAI transcription API (STT) or speech API (TTS), or one of the other APIs in [speech-server-api.md](../reference/speech-server-api.md);
+1. serves an API Banter has an adapter for and declares it in its registry entry: for STT, OpenAI's transcription API, or Deepgram's or OpenAI's live transcription API; for TTS, OpenAI's speech API ([speech-server-api.md](../reference/speech-server-api.md) lists them);
 2. answers a health check once it's ready; and
 3. allows Banter's address in its [CORS](speech-servers.md#cors) settings, because your browser calls it directly.
 
@@ -60,7 +60,7 @@ These models are listed because they can be fast enough for a conversation. Some
 | LuxTTS | Apple Silicon | `fluid-tts` ([`services/fluid`](../../services/fluid/README.md)) | Cloned voices only, from a recording of at most 5 seconds with a transcript. Ships with no voice. |
 | [Voxtral](https://huggingface.co/mistralai/Voxtral-4B-TTS-2603) | Apple Silicon (MLX) | `mlx-audio` | 4B parameters. 20 preset voices across 9 languages. Ships in several quantizations, 4-bit through bf16. |
 | [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) | PyTorch; an experimental MLX build exists | needs a server; none in this repo | Voice cloning, and voice design (describe a voice by gender, age, accent and so on), across 600+ languages. |
-| Anything OpenAI-compatible | whatever the server runs on | any server | Any server that provides the OpenAI speech API and a health check, whatever model it runs. |
+| Any other server | whatever the server runs on | any server | Any server that provides the OpenAI speech API and a health check, whatever model it runs. |
 
 **Kokoro.** [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), built on StyleTTS 2. This repo's `tts/kokoro` adapter speaks American English only, so its voices are the `af_` and `am_` presets. `fluid-tts` runs Kokoro on the Apple Neural Engine and also has British English voices. Upstream's `kokoro` package documents a Windows install; Banter's adapter is untested there. Setup: [tts.md](tts.md#kokoro).
 
@@ -74,7 +74,7 @@ These models are listed because they can be fast enough for a conversation. Some
 
 **OmniVoice.** From [k2-fsa](https://github.com/k2-fsa/OmniVoice), on PyTorch. It ships no server, and this repo has no adapter for it. An experimental MLX conversion and runtime exist ([mlx-community/OmniVoice](https://huggingface.co/mlx-community/OmniVoice), [ailuntx/OmniVoice-MLX](https://github.com/ailuntx/OmniVoice-MLX)), but that runtime has no HTTP server either. Either way, someone has to write a server before Banter can use it. Its reference usage returns the whole clip at once rather than streaming it.
 
-**Anything OpenAI-compatible.** See [What any server needs](#what-any-server-needs) above, and [tts.md](tts.md#anything-else-openai-compatible) for a registry entry to copy.
+**Any other server.** See [What any server needs](#what-any-server-needs) above, and [tts.md](tts.md#another-server) for a registry entry to copy.
 
 ---
 
@@ -86,7 +86,7 @@ Each model below has more than one server option. To set one up, see [stt.md](st
 |---|---|---|---|
 | [Parakeet](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3) | `fluid-stt`: Apple Silicon, macOS 15 or later. Other servers: see [Speech servers on Linux](speech-servers.md#linux) | this repo's `fluid-stt` ([`services/fluid`](../../services/fluid/README.md)), or a third-party MLX server ([Parakeet on MLX](stt.md#parakeet-on-mlx-third-party)) | 0.6B parameters. 25 European languages. |
 | [Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) | `stt/faster-whisper`: Linux, macOS (CPU only) and Windows, on CPU or an NVIDIA GPU. `stt/whisper`: Apple Silicon (MLX). whisper.cpp: Mac, Linux, Windows and more | this repo's [`stt/faster-whisper`](../../services/stt/faster-whisper/README.md) and [`stt/whisper`](../../services/stt/whisper) adapters, or a third-party server | 809M parameters (large-v3-turbo). 99 languages. A pruned large-v3 with fewer decoder layers: faster, slightly less accurate. |
-| Anything OpenAI-compatible | whatever the server runs on | any server | Any server that provides the OpenAI transcription API and a health check, whatever model it runs. |
+| Any other server | whatever the server runs on | any server | Any server that provides the OpenAI transcription API, or Deepgram's or OpenAI's live transcription API, and a health check, whatever model it runs. |
 
 **Parakeet.** `fluid-stt` runs [FluidInference's CoreML build](https://github.com/FluidInference/FluidAudio) on the Apple Neural Engine. With it you also get Parakeet Unified, which transcribes in one piece or streams, and Nemotron, which streams English. A streaming model shows your words as you speak. See [`services/fluid`](../../services/fluid/README.md#what-they-can-do). Two third-party servers run it through MLX instead; see [Parakeet on MLX](stt.md#parakeet-on-mlx-third-party). For Linux, see [Speech servers on Linux](speech-servers.md#linux).
 
@@ -100,7 +100,7 @@ Other servers for Whisper, none of them tested with Banter, are listed in [Other
 - [Speaches](https://github.com/speaches-ai/speaches) wraps faster-whisper in an OpenAI-compatible server.
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) is a C/C++ port that runs on Mac, Linux, Windows and more, with Metal, CUDA, ROCm or Vulkan acceleration depending on the platform. Its [`whisper-server`](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server) answers at `/inference` by default, not at the OpenAI path, and its docs mention no CORS setting.
 
-**Anything OpenAI-compatible.** See [What any server needs](#what-any-server-needs) above, and [stt.md](stt.md#anything-else-openai-compatible) for a registry entry to copy.
+**Any other server.** See [What any server needs](#what-any-server-needs) above, and [stt.md](stt.md#another-server) for a registry entry to copy, including live transcription over Deepgram's or OpenAI's streaming APIs.
 
 ---
 

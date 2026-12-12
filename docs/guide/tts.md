@@ -270,9 +270,9 @@ An Apple Silicon option (macOS 15 or later): Pocket TTS, Kokoro and LuxTTS on Co
 
 ---
 
-## Anything else OpenAI-compatible
+## Another server
 
-The entries to copy for a server that serves `POST /v1/audio/speech`. What such a server needs, and the other steps, are in [Adding another server](speech-servers.md#adding-another-server).
+A template for a server with no section above. A registry entry's `provides` list names the APIs the server serves, and Banter calls it only through those. For speech, Banter has an adapter for OpenAI's speech API, `openai.audio.speech` (`POST /v1/audio/speech`), so a TTS server must serve that. [The speech server API](../reference/speech-server-api.md) has what Banter sends and expects. What any server needs, and the other steps, are in [Adding another server](speech-servers.md#adding-another-server).
 
 Add this to `registry.json`'s `services`:
 
