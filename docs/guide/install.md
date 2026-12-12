@@ -66,7 +66,7 @@ Each link goes to that server's install steps and the registry and config snippe
 
 Any other choice needs its registry entry added and `config.json` pointed at it, as its section shows.
 
-**A speech server you already run** works if it serves the OpenAI speech or transcription API: register it as in [Adding another server](speech-servers.md#adding-another-server). Your browser calls it directly, so it must allow Banter's address in its [CORS](speech-servers.md#cors) settings. Banter sends no API key, so a hosted API that needs one, such as OpenAI's, can't be used yet.
+**A speech server you already run** works if it serves an API Banter has an adapter for: OpenAI's speech or transcription API, or for live transcription, Deepgram's streaming API or OpenAI Realtime ([the speech server API](../reference/speech-server-api.md) lists them). To use it, register it as in [Adding another server](speech-servers.md#adding-another-server). Your browser calls it directly, so it must allow Banter's address in its [CORS](speech-servers.md#cors) settings. Banter sends no API key, so a hosted API that needs one, such as OpenAI's or Deepgram's, can't be used yet.
 
 **Speech on another machine:** see [shard.md](shard.md).
 

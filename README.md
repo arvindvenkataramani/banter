@@ -28,7 +28,7 @@ Built against [OpenClaw](https://docs.openclaw.ai/), and adaptable to other agen
 
 ## Requirements and constraints
 
-- Speech servers must be OpenAI-compatible and allow CORS from Banter's origin; see [docs/guide/speech-servers.md](docs/guide/speech-servers.md).
+- Each speech server's registry entry declares which APIs it serves, and Banter calls it through those. Banter has adapters for OpenAI's speech and transcription APIs, and for live transcription over Deepgram's streaming API, OpenAI Realtime and the fluid servers' own protocol; see [the speech server API](docs/reference/speech-server-api.md). Speech servers must also allow CORS from Banter's origin; see [docs/guide/speech-servers.md](docs/guide/speech-servers.md).
 - The install scripts target Linux with systemd. On macOS or Linux without systemd, run the control plane under a supervisor you provide; native Windows is not supported. See [docs/guide/install.md](docs/guide/install.md#install-as-a-service).
 - There is no tool-use or action-approval UX, deliberately: a hastily built gate in a voice interface would be insecure. If your harness needs approvals, see [docs/guide/adapting.md](docs/guide/adapting.md#no-tool-approvals).
 
@@ -69,7 +69,7 @@ Everything else is in the [documentation index](docs/README.md).
 Banter is one server. It runs the **control plane** (the registry of services and machines, health checks, and starting speech services on demand) and serves the **web app** (the chat UI and the services page). Around it:
 
 - **Voice engine** (`voice-engine/`): the voice loop (microphone, speech detection, turn-taking, playback). It runs in the browser, and is used by the web app and by the dsh plugin.
-- **Speech services** (`services/`): separate servers that give speech models an OpenAI-compatible API. Pick the ones you want and add them to the registry; see [docs/guide/models.md](docs/guide/models.md) and [services/README.md](services/README.md), including the [faster-whisper](services/stt/faster-whisper/README.md), [Kokoro](services/tts/kokoro/README.md) and [fluid](services/fluid/README.md) adapters.
+- **Speech services** (`services/`): separate servers that serve speech models over APIs Banter has adapters for, such as OpenAI's or Deepgram's. Pick the ones you want and add them to the registry; see [docs/guide/models.md](docs/guide/models.md) and [services/README.md](services/README.md), including the [faster-whisper](services/stt/faster-whisper/README.md), [Kokoro](services/tts/kokoro/README.md) and [fluid](services/fluid/README.md) adapters.
 - **Shard** (optional): another Banter server on a second machine, for services that need different hardware. It has no web app; the main server polls its API. See [docs/guide/shard.md](docs/guide/shard.md).
 - **Plugins**: [OpenClaw voice-mode](docs/guide/plugins/openclaw.md) tells the agent it is being spoken to, and [dsh voice](docs/guide/plugins/dsh-voice/README.md) brings voice into DeepSeek Harness. The OpenClaw plugin is optional and only affects the OpenClaw agent you set it for, whichever client opens the session; the dsh plugin is required for voice there and needs the Banter server running.
 
