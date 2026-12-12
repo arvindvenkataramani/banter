@@ -227,7 +227,7 @@ mkdir -p ~/services/stt/parakeet/logs && cd ~/services/stt/parakeet
 python3 -m venv .venv && .venv/bin/pip install git+https://github.com/yashhere/parakeet-mlx-fastapi.git
 ```
 
-Banter starts it with `.venv/bin/parakeet-server --model mlx-community/parakeet-tdt-0.6b-v3 --host 127.0.0.1 --port {port}`. It serves `POST /audio/transcriptions`, with no `/v1` prefix, and a health check at `/healthz`. It sends no CORS headers, so the browser refuses it as installed; it needs something in front of it that adds Banter's origin (see [CORS](speech-servers.md#cors)). Register it as in [Anything else OpenAI-compatible](#anything-else-openai-compatible).
+Banter starts it with `.venv/bin/parakeet-server --model mlx-community/parakeet-tdt-0.6b-v3 --host 127.0.0.1 --port {port}`. It serves `POST /audio/transcriptions`, with no `/v1` prefix, and a health check at `/healthz`. It sends no CORS headers, so the browser refuses it as installed; it needs something in front of it that adds Banter's origin (see [CORS](speech-servers.md#cors)). Register it as in [Another server](#another-server).
 
 **[mlx-audio](https://github.com/Blaizzy/mlx-audio)**'s server (`mlx_audio.server`) serves `/v1/audio/transcriptions` and loads the model a request names. Its README lists Parakeet among its speech-to-text models but shows the server only with Whisper. [Pocket TTS in tts.md](tts.md#pocket-tts) shows how to install and register mlx-audio, including its CORS option (`--allowed-origins`).
 
@@ -241,13 +241,20 @@ These aren't this repo's code, and none has been tested with Banter:
   - [hwdsl2/docker-whisper](https://github.com/hwdsl2/docker-whisper): Docker, CUDA, multi-arch
   - [hwdsl2/whisper-install](https://github.com/hwdsl2/whisper-install): installer for the Debian, Ubuntu and RHEL families
 
-Register one with the entry in [Anything else OpenAI-compatible](#anything-else-openai-compatible). Check that it allows Banter's address in its CORS settings: the browser calls the server directly, so a server that answers `curl` can still fail from the page.
+Register one with the entry in [Another server](#another-server). Check that it allows Banter's address in its CORS settings: the browser calls the server directly, so a server that answers `curl` can still fail from the page.
 
 ---
 
-## Anything else OpenAI-compatible
+## Another server
 
-The entry to copy for a server that serves `POST /v1/audio/transcriptions`. What such a server needs, and the other steps, are in [Adding another server](speech-servers.md#adding-another-server).
+A template for a server with no section above. A registry entry's `provides` list names the APIs the server serves, and Banter calls it only through those. For speech-to-text, Banter has adapters for:
+
+- **Transcribing each utterance when you pause:** OpenAI's transcription API, `openai.audio.transcriptions` (`POST /v1/audio/transcriptions`).
+- **Live transcription, which shows your words as you speak:** Deepgram's live API, `deepgram.listen.live` (a WebSocket at `/v1/listen`), or OpenAI Realtime, `openai.realtime` (a WebSocket at `/v1/realtime`).
+
+[The speech server API](../reference/speech-server-api.md) has what Banter sends and expects for each. What any server needs, and the other steps, are in [Adding another server](speech-servers.md#adding-another-server).
+
+The entry below is for a server that serves OpenAI's transcription API. [Adding live transcription](#adding-live-transcription) shows what to add for one that streams.
 
 Add this to `registry.json`'s `services`:
 
@@ -275,7 +282,7 @@ Fill in:
 - `network.port`: any free port. Write the number only here. Banter puts it where `{port}` appears in `runner.main` and also passes it to the server as the `PORT` environment variable. A registry with `--port 8770` written in `runner.main` doesn't load.
 - `network.healthPath`: a path the server answers with a 2xx once it's ready.
 - `workingDirectory`: where the server's files are. Create a `logs/` folder in it; Banter writes the server's output there and can't start the server without it.
-- `provides`: as shown, it claims the server implements the whole OpenAI API. List under `omits` any request field it ignores, as the entries above do. Banter asks for `json` or `verbose_json`, so the server must answer one of them.
+- `provides`: as shown, it claims the server implements the whole OpenAI transcription API. List under `omits` any request field it ignores, as the entries above do. Banter asks for `json` or `verbose_json`, so the server must answer one of them.
 
 If you start the server yourself, use `"runner": { "type": "external" }` and leave out `ops`.
 
@@ -286,3 +293,39 @@ Then set `voice.stt` in `config.json`:
   "stt": { "serviceId": "stt-yourservice" }
 }
 ```
+
+### Adding live transcription
+
+If the server also serves Deepgram's live API, add it to `provides`:
+
+```json
+"provides": [
+  { "api": "openai.audio.transcriptions" },
+  { "api": "deepgram.listen.live", "extends": ["endpointing-off"] }
+]
+```
+
+`endpointing-off` says the server honours `endpointing=false`, so Banter, not the server, decides where each utterance ends. Banter won't stream through a Deepgram entry without it. For OpenAI Realtime, add `{ "api": "openai.realtime" }` instead. A server that only streams can leave out `openai.audio.transcriptions`.
+
+Banter streams only for a model declared as streaming, so add the model to the `roster` in `registry.json`, with the server's own name for it as the `key`:
+
+```json
+"roster": {
+  "sttModels": [{ "id": "your-model", "name": "Your Model", "kind": "both" }],
+  "providers": {
+    "stt-yourservice": {
+      "serves": [{ "model": "your-model", "key": "your-model" }]
+    }
+  }
+}
+```
+
+`kind` is `"streaming"` for a model that only streams, `"batch"` for one that only transcribes whole utterances, and `"both"` for one that does either. Then name the model in `config.json`:
+
+```json
+"voice": {
+  "stt": { "serviceId": "stt-yourservice", "model": "your-model", "preferStreaming": true }
+}
+```
+
+With `"kind": "both"`, `preferStreaming: true` makes Banter stream when the server offers both; without it, Banter transcribes each utterance whole.

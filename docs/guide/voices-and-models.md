@@ -146,7 +146,7 @@ Model ids must be unique across `ttsModels` and `sttModels` together. If another
 
 **Another speech server:** first check it meets [What any server needs](models.md#what-any-server-needs). Then:
 
-1. Add its `services` entry, with `provides` naming the API it serves. [Adding another server](speech-servers.md#adding-another-server) covers the entry, and [tts.md](tts.md#anything-else-openai-compatible) and [stt.md](stt.md#anything-else-openai-compatible) have full ones to copy.
+1. Add its `services` entry, with `provides` naming the API it serves. [Adding another server](speech-servers.md#adding-another-server) covers the entry, and [tts.md](tts.md#another-server) and [stt.md](stt.md#another-server) have full ones to copy.
 2. Add a `roster.providers` entry keyed by the service's id, serving at least one declared model.
 3. For a TTS server, give at least one voice a rendering on that model. An STT server needs no roster entry unless you set `voice.stt.model`.
 
