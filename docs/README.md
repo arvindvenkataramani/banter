@@ -17,7 +17,7 @@ Setting up and using Banter, in the order most installs need it.
 | Page | What it covers |
 |---|---|
 | [install.md](guide/install.md) | The install script, the same steps by hand, installing as a service on each OS, where it installs, uninstalling |
-| [speech-servers.md](guide/speech-servers.md) | Connecting speech servers: the example registry, CORS, adding another server, fluid as an Apple Silicon option, and servers known to run on Linux |
+| [speech-servers.md](guide/speech-servers.md) | Connecting speech servers: CORS, adding another server, fluid as an Apple Silicon option, and servers known to run on Linux |
 | [stt.md](guide/stt.md) | Registry and config snippets per speech-to-text server |
 | [tts.md](guide/tts.md) | Registry and config snippets per text-to-speech server |
 | [models.md](guide/models.md) | Which speech models exist, what each needs, and which servers run them |

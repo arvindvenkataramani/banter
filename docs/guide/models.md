@@ -16,7 +16,7 @@ Each registry entry carries `provides` (the APIs it serves, and where it departs
 
 Pick one server for each direction and install it from its README:
 
-- **Cross-platform (Linux, macOS, Windows):** [`stt/faster-whisper`](../../services/stt/faster-whisper/README.md) for transcription and [`tts/kokoro`](../../services/tts/kokoro/README.md) for speech. Both are Python, both download their own models on first run, and neither needs a compile step. The example registry registers both; [speech-servers.md](speech-servers.md) covers what that gives you.
+- **Cross-platform (Linux, macOS, Windows):** [`stt/faster-whisper`](../../services/stt/faster-whisper/README.md) for transcription and [`tts/kokoro`](../../services/tts/kokoro/README.md) for speech. Both are Python, both download their own models on first run, and neither needs a compile step. The example registry registers both; see [Set up speech](install.md#step-2-set-up-speech).
 - **Apple Silicon:** [`services/fluid`](../../services/fluid/README.md) (`fluid-stt` and `fluid-tts`), which stream transcription and audio. Their entries are in `services/fluid/registry.fluid.example.json`; see [speech-servers.md](speech-servers.md#fluid-an-apple-silicon-option). `parakeet-mlx-fastapi` below is a third-party MLX alternative for STT.
 - **Linux, other servers:** [Speech servers on Linux](speech-servers.md#linux).
 
