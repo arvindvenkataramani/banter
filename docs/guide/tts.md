@@ -1,18 +1,26 @@
 # TTS setup
 
-Registry and config snippets for each text-to-speech model in [models.md](models.md#text-to-speech-models).
+Install steps and registry and config snippets for each text-to-speech server in [models.md](models.md#text-to-speech-models).
 
-Every snippet assumes the service has already been installed, following its adapter's README: [`tts/kokoro`](../../services/tts/kokoro/README.md) and [`tts/neutts-air`](../../services/tts/neutts-air/README.md) (this repo's Python adapters), `pip install mlx-audio` (Pocket TTS), or `scripts/fluid-build.sh` (fluid). See [configuration.md](../reference/configuration.md) for what each registry field means, and [voices-and-models.md](voices-and-models.md) for what a roster provider, model and voice are and how `voice.tts.selection` refers to them.
+Before you copy a snippet:
 
-Each `roster` snippet below adds entries to what is already there: a new key in `providers`, new items in `ttsModels` and `voices`. None of it replaces the existing entries.
+- Edit the registry and config in your installed folder, not the repo; see [Which files to edit](install.md#which-files-to-edit). The `voice` snippets show only the fields to set inside your existing `voice` block.
+- Replace `<your-host-id>` with a host id from your registry's `hosts`.
+- Write `workingDirectory` as a full path, such as `/home/you/services/tts/kokoro`. Banter doesn't expand `~`.
+- Set the `*_CORS_ORIGINS` value, or the server's own CORS option, to every address you open Banter from; see [CORS](speech-servers.md#cors).
+- After editing, reload; see [Applying an edit](voices-and-models.md#applying-an-edit).
+
+A TTS server needs three things in the registry: its `services` entry, and in the `roster`, a provider and at least one voice for its model. Each `roster` snippet below adds to what is already there: a new key in `providers`, new items in `ttsModels` and `voices`. Don't replace the existing entries. [voices-and-models.md](voices-and-models.md) explains providers, models and voices and how `voice.tts.selection` refers to them; [configuration.md](../reference/configuration.md) explains each registry field.
 
 ---
 
 ## Kokoro
 
-This repo's adapter, [`services/tts/kokoro`](../../services/tts/kokoro/README.md): the PyTorch `KPipeline` behind an OpenAI-compatible server, on CPU or a GPU, on Linux and macOS. The example registry has an entry in this shape.
+This repo's adapter, [`services/tts/kokoro`](../../services/tts/kokoro/README.md), runs Kokoro with PyTorch behind an OpenAI-compatible server, on the CPU or a GPU, on Linux and macOS. Banter is untested on Windows; see [Windows](install.md#windows).
 
-Install it by following the adapter's README: copy `server.py` and `requirements.txt` into the service's working directory, create the `logs/` folder the control plane writes to, and build the virtual environment there.
+Install it by following [its README](../../services/tts/kokoro/README.md#install): copy `server.py` and `requirements.txt` into the service's folder, create the `logs/` folder Banter writes the server's output to, and build the virtual environment there. Kokoro also needs `espeak-ng` for some words; install it with your system's package manager.
+
+The example registry already has this entry and its roster. If you kept it, you only need to install the server.
 
 ```json
 {
@@ -27,12 +35,12 @@ Install it by following the adapter's README: copy `server.py` and `requirements
   },
   "ops": {
     "env": {
-      "workingDirectory": "~/services/tts/kokoro",
+      "workingDirectory": "/home/you/services/tts/kokoro",
       "variables": { "KOKORO_CORS_ORIGINS": "http://localhost:4200,http://localhost:5173" }
     }
   },
   "network": { "port": 8002, "healthPath": "/health" },
-  "lifecycle": { "loadStrategy": "demand", "autoStart": false, "idleUnload": true, "idleTimeout": 1800000, "startupTime": 90000, "restartOnCrash": true, "maxRestarts": 3 },
+  "lifecycle": { "loadStrategy": "demand", "autoStart": false, "shutdown": true, "idleUnload": true, "idleTimeout": 1800000, "startupTime": 90000, "restartOnCrash": true, "maxRestarts": 3 },
   "provides": [
     {
       "api": "openai.audio.speech",
@@ -50,9 +58,11 @@ Install it by following the adapter's README: copy `server.py` and `requirements
 }
 ```
 
-`KOKORO_CORS_ORIGINS` is a comma-separated allowlist; unset, the server sends no CORS headers and the browser refuses every call. `startupTime` covers importing PyTorch, which happens before the server listens.
+`KOKORO_CORS_ORIGINS` is a comma-separated list; if it's unset, the browser refuses every call. `startupTime` gives the server 90 seconds, since it loads PyTorch before it answers.
 
-The server always answers `audio/wav`, so the entry's `openai.audio.speech` provision restricts `response_format` to `["wav"]`; Banter sends the first restricted value it can decode, and decodes the response as it. It omits `instructions` and `stream_format`, which the server does not implement, and declares how a model loads: a request does load a model it names, and the `load` and `unload` calls are `/v1/models` with `model_name`. The adapter builds its pipeline for American English, so the voices are the `af_` (female) and `am_` (male) presets. The roster declares the model once, the provider that serves it, and each voice as a rendering on the model, as in the example registry, trimmed:
+The server always answers in WAV, so the entry restricts `response_format` to `wav`. It doesn't implement `instructions` or `stream_format`, so the entry omits them. The `models` block tells Banter how to load and unload the model.
+
+The adapter speaks American English only, so its voices are the `af_` (female) and `am_` (male) presets. The roster declares the model once, the provider that serves it, and each voice. This is the example registry's, trimmed to one voice:
 
 ```json
 "roster": {
@@ -73,9 +83,9 @@ The server always answers `audio/wav`, so the entry's `openai.audio.speech` prov
 }
 ```
 
-`resolvesVoices` is `false` because the adapter does not read the registry, so the shard on its machine turns the selected voice into the `af_heart` the server expects.
+`resolvesVoices` is `false` because the adapter doesn't read the registry; Banter sends it the preset name, `af_heart`.
 
-Point `voice.tts.selection` at it in `config.json`:
+Set `voice.tts.selection` in `config.json`:
 
 ```json
 "voice": {
@@ -85,13 +95,17 @@ Point `voice.tts.selection` at it in `config.json`:
 }
 ```
 
-The weights download to `~/.cache/huggingface` the first time the pipeline loads. [voices-and-models.md](voices-and-models.md) shows how to add more voices.
+The first time the server loads the model, it downloads the weights into `~/.cache/huggingface`. To add more voices, see [voices-and-models.md](voices-and-models.md).
 
 ---
 
 ## NeuTTS Air
 
-This repo's adapter, [`services/tts/neutts-air`](../../services/tts/neutts-air/README.md). Install it by following that README: it copies `server.py` and `voices.example.yaml` into the working directory, creates `logs/` and a virtual environment, and installs NeuTTS itself from a patched clone (stock upstream rejects `max_context`).
+This repo's adapter, [`services/tts/neutts-air`](../../services/tts/neutts-air/README.md). It runs on the CPU and suits short replies; long ones lose quality. Each voice comes from a short recording of a speaker and its transcript.
+
+Install it by following [its README](../../services/tts/neutts-air/README.md#install): copy `server.py`, `requirements.txt` and `voices.example.yaml` into the service's folder, create `logs/` and a virtual environment, and install NeuTTS from a patched copy of its source (the published package doesn't work with this adapter).
+
+Then set up a voice. Copy `voices.example.yaml` to `voices.yaml` in the same folder. It declares one voice, `example`, read from `voices/example.wav` (a recording) and `voices/example.txt` (what is said in it). Create the `voices/` folder and put those two files in it, or edit `voices.yaml` to name your own. The server won't start until every voice in `voices.yaml` has its files.
 
 Add this entry to `registry.json`'s `services`:
 
@@ -108,12 +122,12 @@ Add this entry to `registry.json`'s `services`:
   },
   "ops": {
     "env": {
-      "workingDirectory": "~/services/tts/neutts-air",
+      "workingDirectory": "/home/you/services/tts/neutts-air",
       "variables": { "NEUTTS_CORS_ORIGINS": "http://localhost:4200,http://localhost:5173" }
     }
   },
   "network": { "port": 8004, "healthPath": "/health" },
-  "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000 },
+  "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000, "startupTime": 120000 },
   "provides": [
     {
       "api": "openai.audio.speech",
@@ -125,7 +139,11 @@ Add this entry to `registry.json`'s `services`:
 }
 ```
 
-Then add its model, provider and a voice to the `roster` in `registry.json`:
+`NEUTTS_CORS_ORIGINS` is a comma-separated list; if it's unset, the browser refuses every call. The server loads its model and encodes every voice before it answers, so `startupTime` gives it two minutes.
+
+Banter asks for `wav`, the first format in `restricts`. The entry doesn't declare `stream-flag`, because the server's streaming mode always answers in MP3 whatever format was asked for. It declares no loading, because the server loads its one model at start.
+
+Then add its model, provider and voice to the `roster` in `registry.json`:
 
 ```json
 "roster": {
@@ -146,9 +164,9 @@ Then add its model, provider and a voice to the `roster` in `registry.json`:
 }
 ```
 
-The rendering's `key` (`example` above) is whatever's declared in `voices.yaml` alongside `server.py` — add your own reference clip and entry there, then add a matching voice here. `NEUTTS_CORS_ORIGINS` is a comma-separated allowlist; unset, the server sends no CORS headers and the browser refuses every call. The provision restricts `response_format` to `wav` and `mp3`, in that order, and Banter sends the first it can decode and decodes the response as that format. It declares neither `stream-flag` nor loading, because NeuTTS Air's stream ignores the format and the model is fixed when the server starts.
+The rendering's `key` is the voice's name in `voices.yaml`. For each voice you add there, add a matching voice here.
 
-Point `voice.tts.selection` at it in `config.json`:
+Set `voice.tts.selection` in `config.json`:
 
 ```json
 "voice": {
@@ -162,13 +180,13 @@ Point `voice.tts.selection` at it in `config.json`:
 
 ## Pocket TTS
 
-No adapter in this repo — served through `mlx-audio`, a general-purpose runtime that can host several models behind one registry entry.
+Apple Silicon only. There's no adapter in this repo: Pocket TTS runs on `mlx-audio`, a server that can run several models from one registry entry.
 
 Install:
 
 ```bash
-mkdir -p ~/services/tts/mlx-audio && cd ~/services/tts/mlx-audio
-python -m venv .venv && .venv/bin/pip install mlx-audio
+mkdir -p ~/services/tts/mlx-audio/logs && cd ~/services/tts/mlx-audio
+python3 -m venv .venv && .venv/bin/pip install mlx-audio
 ```
 
 Add this entry to `registry.json`'s `services`:
@@ -182,9 +200,9 @@ Add this entry to `registry.json`'s `services`:
   "permissions": { "enabled": true, "protected": false },
   "runner": {
     "type": "process",
-    "main": ".venv/bin/mlx_audio.server --host 127.0.0.1 --port {port} --allowed-origins http://localhost:4200"
+    "main": ".venv/bin/mlx_audio.server --host 127.0.0.1 --port {port} --allowed-origins http://localhost:4200 http://localhost:5173"
   },
-  "ops": { "env": { "workingDirectory": "~/services/tts/mlx-audio" } },
+  "ops": { "env": { "workingDirectory": "/Users/you/services/tts/mlx-audio" } },
   "network": { "port": 8001, "healthPath": "/v1/models" },
   "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000 },
   "provides": [
@@ -204,7 +222,16 @@ Add this entry to `registry.json`'s `services`:
 }
 ```
 
-Then add its model, provider and voices to the `roster` in `registry.json`. The model id is Banter's own (`pocket-tts`); the runtime's name for it, `mlx-community/pocket-tts`, is the serving's `key`. Voices are shown trimmed to two of the eight presets (`alba`, `marius`, `javert`, `jean`, `fantine`, `cosette`, `eponine`, `azelma`), each declared the same way:
+`--allowed-origins` is mlx-audio's CORS option. List every address you open Banter from, separated by spaces. mlx-audio has no health endpoint, so the entry uses `GET /v1/models`, which answers once the server is ready.
+
+What the provision tells Banter:
+
+- It restricts no `response_format`, so Banter asks for `mp3`. To get WAV instead, add `"restricts": { "response_format": ["wav"] }`.
+- `stream-flag`: Banter can ask for audio as it's produced, instead of waiting for all of it.
+- `cloning-reference`: a voice made from a recording can be used.
+- `resident: "many"` with an `unload` call: mlx-audio keeps every model it has loaded, so when you switch models, Banter unloads the one you left.
+
+Then add its model, provider and voices to the `roster` in `registry.json`. The model id, `pocket-tts`, is Banter's name; mlx-audio's name for it, `mlx-community/pocket-tts`, is the `key`. Pocket TTS has eight preset voices (`alba`, `marius`, `javert`, `jean`, `fantine`, `cosette`, `eponine`, `azelma`); two are shown, and the others follow the same pattern:
 
 ```json
 "roster": {
@@ -222,9 +249,11 @@ Then add its model, provider and voices to the `roster` in `registry.json`. The 
 }
 ```
 
-If `pocket-tts` is already declared in the registry (as it is when the fluid servers are merged in), do not declare it again: add only the provider, and any voice not yet declared. A voice that is already declared gains this runtime without any edit, since a voice is available wherever some runtime serves a model that renders her.
+If you merged the fluid servers, `pocket-tts` and its voices are already declared. Don't declare them again: add only the `tts-mlx-audio` provider. A voice already declared for `pocket-tts` works on mlx-audio without any edit.
 
-Point `voice.tts.selection` at whichever preset you want by default:
+To run another model on mlx-audio, declare it in `ttsModels` and add it to the same provider's `serves`. You don't need another registry entry.
+
+Set `voice.tts.selection` in `config.json` to the voice you want:
 
 ```json
 "voice": {
@@ -234,27 +263,19 @@ Point `voice.tts.selection` at whichever preset you want by default:
 }
 ```
 
-`mlx-audio` has no dedicated health endpoint; `GET /v1/models` doubles as one, returning 2xx once it's actually ready to serve. `--allowed-origins` is `mlx-audio`'s own CORS flag — pass Banter's origin the same as any other service. Any other model `mlx-audio` supports can be added as another entry in the same provider's `serves` list, after declaring it in `ttsModels`; no second registry entry or process needed.
-
-The provision above restricts nothing, so Banter asks for `mp3` and decodes the response as mp3, which only works if `mlx-audio` honors `response_format`. Restrict `response_format` to `["wav"]` if you'd rather it request wav. `stream-flag` lets Banter send `stream: true` for audio as it renders, and `cloning-reference` lets a cloned voice go as `ref_audio`. `mlx-audio` keeps every model it has loaded, so the entry says `resident: "many"` and declares an unload call: when the selected model changes, Banter unloads the one it is leaving.
-
 ---
 
 ## fluid-tts
 
-An Apple Silicon option: Pocket TTS, Kokoro on the Neural Engine, and LuxTTS through `services/fluid`, with streaming audio. Its entry and roster are in `services/fluid/registry.fluid.example.json`, which merges into your registry by union ([speech-servers.md](speech-servers.md#fluid-an-apple-silicon-option)). [`services/fluid`](../../services/fluid/README.md) covers what the server offers, including voices built from reference audio.
-
----
-
-## OmniVoice
-
-This repo has no adapter for it, and no general-purpose runtime here already exposes an OpenAI-compatible endpoint for it — see [models.md](models.md#text-to-speech-models) for what exists and its gaps. Registering it means writing a server first: something exposing `POST /v1/audio/speech` and a health path in front of the model, then a registry entry following the same shape as the services above.
+An Apple Silicon option (macOS 15 or later): Pocket TTS, Kokoro and LuxTTS on CoreML, from [`services/fluid`](../../services/fluid/README.md). It streams Pocket TTS audio as it's produced, and can use voices made from a recording. Its entry and roster are in `services/fluid/registry.fluid.example.json`; merge it into your registry and build the server as in [Fluid, an Apple Silicon option](speech-servers.md#fluid-an-apple-silicon-option). There's nothing to copy from this page.
 
 ---
 
 ## Anything else OpenAI-compatible
 
-Any server providing `openai.audio.speech` (`POST /v1/audio/speech`) and a health endpoint can be registered directly, no adapter needed. Add an entry like this to `registry.json`'s `services`, and list under `omits` and `restricts` where the server departs from OpenAI's API:
+The entries to copy for a server that serves `POST /v1/audio/speech`. What such a server needs, and the other steps, are in [Adding another server](speech-servers.md#adding-another-server).
+
+Add this to `registry.json`'s `services`:
 
 ```json
 {
@@ -265,17 +286,27 @@ Any server providing `openai.audio.speech` (`POST /v1/audio/speech`) and a healt
   "permissions": { "enabled": true, "protected": false },
   "runner": {
     "type": "process",
-    "main": "<the command that starts your server>"
+    "main": "<the command that starts your server, with {port} where the port goes>"
   },
-  "ops": { "env": { "workingDirectory": "~/services/tts/yourservice" } },
-  "network": { "port": 0, "healthPath": "/health" },
+  "ops": { "env": { "workingDirectory": "/home/you/services/tts/yourservice" } },
+  "network": { "port": 8010, "healthPath": "/health" },
   "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000 },
   "provides": [{ "api": "openai.audio.speech", "restricts": { "response_format": ["wav"] } }],
   "models": { "loading": "none" }
 }
 ```
 
-Fill in `port` with whatever the server listens on, and confirm its CORS configuration allows Banter's origin — the browser calls this server directly. Then add its model, provider and a voice to the `roster` in `registry.json`:
+Fill in:
+
+- `network.port`: any free port. Write the number only here. Banter puts it where `{port}` appears in `runner.main` and also passes it to the server as the `PORT` environment variable. A registry with `--port 8010` written in `runner.main` doesn't load.
+- `network.healthPath`: a path the server answers with a 2xx once it's ready.
+- `workingDirectory`: where the server's files are. Create a `logs/` folder in it; Banter writes the server's output there and can't start the server without it.
+- `restricts.response_format`: the formats the server can answer in, from `mp3`, `aac` and `wav`, most preferred first. Banter asks for the first of these and expects audio in that format back. With no restriction it asks for `mp3`. A restriction with none of the three is refused before any request.
+- `omits`: add any request field the server ignores, as the entries above do.
+
+If you start the server yourself, use `"runner": { "type": "external" }` and leave out `ops`.
+
+Then add its model, provider and a voice to the `roster` in `registry.json`. Put the server's own names for the model and voice in the `key` fields:
 
 ```json
 "roster": {
@@ -296,7 +327,9 @@ Fill in `port` with whatever the server listens on, and confirm its CORS configu
 }
 ```
 
-And point `voice.tts.selection` at it in `config.json`:
+Banter doesn't check these names against the server; a wrong one fails when Banter first speaks. Voices made from a recording are in [voices-and-models.md](voices-and-models.md#adding-a-voice-with-reference-audio).
+
+Set `voice.tts.selection` in `config.json`:
 
 ```json
 "voice": {
@@ -305,7 +338,3 @@ And point `voice.tts.selection` at it in `config.json`:
   }
 }
 ```
-
-A wrong serving `key` or rendering `key` fails at the request, not at load — the roster is Banter's claim about what a third-party server will accept, not something checked against it. See [voices-and-models.md](voices-and-models.md#adding-another-model-or-another-speech-server) for the full shape, including voices built from reference audio.
-
-Restrict `response_format` in the provision to the values the server accepts, from `mp3`, `aac` and `wav`, in order of preference — Banter sends the first as the request's `response_format` and decodes the response as that format, so each must match what the server actually returns for that value. With no restriction it sends `mp3`. A restriction with none of the three is refused before any request.
