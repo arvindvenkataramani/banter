@@ -18,7 +18,7 @@ Built against [OpenClaw](https://docs.openclaw.ai/), and adaptable to other agen
 
 **Simultaneous text chat.** Message history, streaming responses, tool calls as expandable cards, and a session list for switching between conversations. Turn voice off and it works as a plain text chat. It doesn't replace a full text client: there's no steering, response queue or file upload. The UI is tuned to be a voice-first interface. Unlike the Discord integrations, you can talk and type in the same conversation.
 
-**Full control over your speech and text data.** You run the speech-to-text and text-to-speech servers yourself, so your audio only goes to machines you control. The voice-activity and turn-detection models download once, are checked against pinned hashes, and then run in your browser. You can use hosted services like ElevenLabs or OpenAI if you want, but you never have to.
+**Full control over your speech and text data.** You run the speech-to-text and text-to-speech servers yourself, so your audio only goes to machines you control. The voice-activity and turn-detection models download once, are checked against pinned hashes, and then run in your browser.
 
 **Services can start when needed and unload when idle.** Services can be set to start on first use and stop after a period of inactivity, so one machine can host more models than it can hold in memory at once. The services page shows each service's health, and lets you start and stop them by hand.
 
