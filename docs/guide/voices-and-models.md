@@ -27,7 +27,7 @@ The example registry (`control/control-plane/data/registry.example.json`) is the
     "tts-kokoro": {
       "resolvesVoices": false,
       "serves": [
-        { "model": "kokoro-82m", "key": "kokoro-82m", "realtime": false, "streaming": false }
+        { "model": "kokoro-82m", "key": "kokoro-82m", "realtime": true, "streaming": false }
       ]
     }
   },
@@ -71,7 +71,7 @@ In `config.json`, set `voice.tts.selection.voice` to another voice id. The voice
 
 Then reload; see [Applying an edit](#applying-an-edit). This changes only `config.json`, so no server needs restarting.
 
-You can also choose the voice in Banter's voice settings, but only for a model served with `realtime: true`. The example registry's `tts-kokoro` isn't, so with it, edit `config.json`.
+You can also choose the voice in Banter's voice settings, which list only models served with `realtime: true`.
 
 ---
 

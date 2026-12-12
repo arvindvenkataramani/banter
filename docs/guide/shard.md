@@ -27,12 +27,8 @@ The registry lists the services the shard manages. Create it from the shard's ex
 
 ```bash
 mkdir -p ~/services/banter
-jq --arg home "$HOME" \
-  '(.services[] | select((.ops.env.workingDirectory? // "") | startswith("~/")) | .ops.env.workingDirectory) |= ($home + .[1:])' \
-  control/control-shard/data/registry.example.json > ~/services/banter/registry.json
+cp control/control-shard/data/registry.example.json ~/services/banter/registry.json
 ```
-
-Use this rather than `cp`. It replaces the `~/` at the start of each service's working directory with your home folder, as `ops/install.sh` does on the main server. Nothing else expands `~`, so a plain copy leaves services that can't start.
 
 Then edit `~/services/banter/registry.json`:
 
@@ -42,7 +38,7 @@ Then edit `~/services/banter/registry.json`:
 - **CORS origins**: each speech server's `*_CORS_ORIGINS` variable must list every address you open Banter from. The example holds placeholder tailnet addresses; replace them. [speech-servers.md](speech-servers.md#cors) explains CORS and which variable each server reads.
 - **The `control-shard` entry's port** must match the port the shard listens on, `4200` unless you set `BANTER_SHARD_PORT`.
 
-If you skip this step, the deploy creates the registry from the example, with `~/` left unexpanded.
+If you skip this step, the deploy creates the registry from the example.
 
 ## Step 3: deploy
 
@@ -144,14 +140,14 @@ All optional; the shard runs without any of them.
 | `BANTER_SHARD_HOST` | `localhost` | The address it listens on. Set it, for example to `0.0.0.0`, only when the main server reaches it over a LAN without Tailscale. |
 | `BANTER_HEALTH_INTERVAL_MS` | `intervals.healthMs` in the registry, else `900000` (15 minutes) | How often it checks its services' health |
 | `BANTER_IDLE_INTERVAL_MS` | `60000` | How often it checks for idle services to stop |
-| `BANTER_SHARD_LIVE_DIR` | `~/services/banter` | Folder holding `registry.json`, `shipped/` and `state/` |
+| `BANTER_SHARD_LIVE_DIR` | `$BANTER_SHARD_PROD` | Folder holding `registry.json`, `shipped/` and `state/` |
 | `BANTER_SHARD_REGISTRY_PATH` | `registry.json` in that folder | The registry file |
-| `BANTER_SHARD_EVENTS_PATH` | `~/services/banter/logs/events.jsonl` | The event log |
-| `BANTER_SHARD_PROD` | `~/services/banter` | Where `shard-deploy.sh` installs the shard. Leave it at the default: the launchd agent always runs the shard from `~/services/banter`. |
+| `BANTER_SHARD_EVENTS_PATH` | `$BANTER_SHARD_PROD/logs/events.jsonl` | The event log |
+| `BANTER_SHARD_PROD` | `~/services/banter` | Where `shard-deploy.sh` installs the shard |
 
 The port and the two intervals must be whole numbers above zero. Any other value stops the shard at startup with a message naming the setting.
 
-The launchd agent sets only `BANTER_SHARD_REGISTRY_PATH`, so under the agent the others take their defaults. The agent is rebuilt from `ops/launchd/com.banter.control-shard.plist.template` on every deploy, so a variable added there survives redeploys; one added to the installed copy in `~/Library/LaunchAgents/` doesn't.
+The launchd agent passes the shard's folder, live directory, registry and event log paths as `shard-deploy.sh` resolved them, so set those in `ops/deploy.conf` rather than in the agent; the other variables take their defaults. The agent is rebuilt from `ops/launchd/com.banter.control-shard.plist.template` on every deploy, so a variable added there survives redeploys; one added to the installed copy in `~/Library/LaunchAgents/` doesn't.
 
 ## Known limits
 

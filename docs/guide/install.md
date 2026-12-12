@@ -28,7 +28,7 @@ cd banter
 ops/install.sh
 ```
 
-Run the script from the repo root. It asks for your OpenClaw gateway URL (for example `wss://your-gateway.example.com`) and token. To run it without prompts, set `OPENCLAW_GATEWAY_URL` and `OPENCLAW_GATEWAY_TOKEN` first.
+Run the script from the repo root. It asks for your OpenClaw gateway URL (for example `wss://your-gateway.example.com`) and token. To run it without prompts, set `OPENCLAW_GATEWAY_URL` and `OPENCLAW_GATEWAY_TOKEN` first. If you only want voice in DeepSeek Harness, press Enter at the URL prompt to skip the gateway; Banter's own chat won't connect until you add one to `config.json`.
 
 It asks only when it creates your config files. If `config.json` or `registry.json` already exists in the install folder (`~/services/banter` by default), the script leaves both as they are and doesn't ask.
 
@@ -119,10 +119,7 @@ In `config.json`, set `integrations.openclaw.gateway.url` and `token` to your ga
 
 **Paste the token itself.** `config.json` accepts `"${OPENCLAW_GATEWAY_TOKEN}"` in place of the token, read from the environment. But the installed service loads no environment file, so the placeholder resolves to nothing and Banter connects to the gateway without a token. Only the dev server (`bun run control-dev`) reads an environment file, `$BANTER_PROD/.env.secrets`, outside the repo.
 
-The script makes two fixes to the example registry. Make them yourself in `~/services/banter/registry.json`, or run the `jq` command from `ops/install.sh`:
-
-- Replace the leading `~/` in each service's `ops.env.workingDirectory` with your home directory's full path. Nothing expands `~` there.
-- Set every `*_CORS_ORIGINS` variable to the addresses you open Banter from. The script uses `http://localhost` and `http://127.0.0.1`, each on Banter's port and on `5173` (the dev server's port). See [speech-servers.md](speech-servers.md#cors).
+The script also sets every `*_CORS_ORIGINS` variable in the example registry to the addresses you open Banter from. Do the same in `~/services/banter/registry.json`, or run the `jq` command from `ops/install.sh`. The script uses `http://localhost` and `http://127.0.0.1`, each on Banter's port and on `5173` (the dev server's port). See [speech-servers.md](speech-servers.md#cors).
 
 Then install Banter as a service, below.
 

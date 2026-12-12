@@ -136,8 +136,6 @@ Defaults follow what you set: setting only `BANTER_LIVE_DIR` moves the registry 
 
 Set `BANTER_PROD` and `BANTER_UNIT` together. Every script refuses to run, naming both values, if `BANTER_PROD` is changed and `BANTER_UNIT` is still `banter`, because `systemctl --user restart banter` would act on the original install.
 
-On a shard, leave `BANTER_SHARD_PROD` at its default: the launchd agent always runs the shard from `~/services/banter`.
-
 `ops/service-control.sh` starts and stops services by hand when Banter's API isn't available. It works out whether the machine is a main server or a shard from the `type` in its registry.
 
 ## Ports

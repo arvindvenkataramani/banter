@@ -6,7 +6,6 @@ Before you copy a snippet:
 
 - Edit the registry and config in your installed folder, not the repo; see [Which files to edit](install.md#which-files-to-edit). The `voice` snippets show only the fields to set inside your existing `voice` block.
 - Replace `<your-host-id>` with a host id from your registry's `hosts`.
-- Write `workingDirectory` as a full path, such as `/home/you/services/stt/whisper`. Banter doesn't expand `~`.
 - Set the `*_CORS_ORIGINS` value to every address you open Banter from; see [CORS](speech-servers.md#cors).
 - After editing, reload; see [Applying an edit](voices-and-models.md#applying-an-edit).
 
@@ -35,7 +34,7 @@ The example registry already has this entry. If you kept it, you only need to in
   },
   "ops": {
     "env": {
-      "workingDirectory": "/home/you/services/stt/faster-whisper",
+      "workingDirectory": "~/services/stt/faster-whisper",
       "variables": {
         "FASTER_WHISPER_MODEL": "turbo",
         "FASTER_WHISPER_DEVICE": "auto",
@@ -111,7 +110,7 @@ Add this entry to `registry.json`'s `services`:
   },
   "ops": {
     "env": {
-      "workingDirectory": "/Users/you/services/stt/whisper",
+      "workingDirectory": "~/services/stt/whisper",
       "variables": { "WHISPER_CORS_ORIGINS": "http://localhost:4200,http://localhost:5173" }
     }
   },
@@ -167,7 +166,7 @@ The merged entry looks like this, without the Deepgram and Realtime APIs the fil
   },
   "ops": {
     "env": {
-      "workingDirectory": "/Users/you/services/fluid/fluid-stt",
+      "workingDirectory": "~/services/fluid/fluid-stt",
       "variables": {
         "PATH": "/opt/homebrew/bin:$PATH",
         "FLUID_CORS_ORIGINS": "http://localhost:4200,http://localhost:5173"
@@ -248,7 +247,7 @@ Add this to `registry.json`'s `services`:
     "type": "process",
     "main": "<the command that starts your server, with {port} where the port goes>"
   },
-  "ops": { "env": { "workingDirectory": "/home/you/services/stt/yourservice" } },
+  "ops": { "env": { "workingDirectory": "~/services/stt/yourservice" } },
   "network": { "port": 8770, "healthPath": "/health" },
   "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000 },
   "provides": [{ "api": "openai.audio.transcriptions" }],

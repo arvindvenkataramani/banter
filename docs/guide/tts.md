@@ -6,7 +6,6 @@ Before you copy a snippet:
 
 - Edit the registry and config in your installed folder, not the repo; see [Which files to edit](install.md#which-files-to-edit). The `voice` snippets show only the fields to set inside your existing `voice` block.
 - Replace `<your-host-id>` with a host id from your registry's `hosts`.
-- Write `workingDirectory` as a full path, such as `/home/you/services/tts/kokoro`. Banter doesn't expand `~`.
 - Set the `*_CORS_ORIGINS` value, or the server's own CORS option, to every address you open Banter from; see [CORS](speech-servers.md#cors).
 - After editing, reload; see [Applying an edit](voices-and-models.md#applying-an-edit).
 
@@ -35,7 +34,7 @@ The example registry already has this entry and its roster. If you kept it, you 
   },
   "ops": {
     "env": {
-      "workingDirectory": "/home/you/services/tts/kokoro",
+      "workingDirectory": "~/services/tts/kokoro",
       "variables": { "KOKORO_CORS_ORIGINS": "http://localhost:4200,http://localhost:5173" }
     }
   },
@@ -122,7 +121,7 @@ Add this entry to `registry.json`'s `services`:
   },
   "ops": {
     "env": {
-      "workingDirectory": "/home/you/services/tts/neutts-air",
+      "workingDirectory": "~/services/tts/neutts-air",
       "variables": { "NEUTTS_CORS_ORIGINS": "http://localhost:4200,http://localhost:5173" }
     }
   },
@@ -202,7 +201,7 @@ Add this entry to `registry.json`'s `services`:
     "type": "process",
     "main": ".venv/bin/mlx_audio.server --host 127.0.0.1 --port {port} --allowed-origins http://localhost:4200 http://localhost:5173"
   },
-  "ops": { "env": { "workingDirectory": "/Users/you/services/tts/mlx-audio" } },
+  "ops": { "env": { "workingDirectory": "~/services/tts/mlx-audio" } },
   "network": { "port": 8001, "healthPath": "/v1/models" },
   "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000 },
   "provides": [
@@ -288,7 +287,7 @@ Add this to `registry.json`'s `services`:
     "type": "process",
     "main": "<the command that starts your server, with {port} where the port goes>"
   },
-  "ops": { "env": { "workingDirectory": "/home/you/services/tts/yourservice" } },
+  "ops": { "env": { "workingDirectory": "~/services/tts/yourservice" } },
   "network": { "port": 8010, "healthPath": "/health" },
   "lifecycle": { "loadStrategy": "demand", "idleUnload": true, "idleTimeout": 1800000 },
   "provides": [{ "api": "openai.audio.speech", "restricts": { "response_format": ["wav"] } }],

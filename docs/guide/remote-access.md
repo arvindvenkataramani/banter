@@ -34,7 +34,7 @@ Banter doesn't infer `https` from `tailscaleServe`: also set `scheme: "https"`, 
 
 ## Serving Banter over https
 
-If Tailscale is installed, `ops/control-runner.sh`, the script that starts the Banter server, already serves Banter's port over `https` every time it starts, whatever the registry says. It ignores errors, so if Tailscale isn't running or your tailnet lacks HTTPS certificates, Banter starts on `http` only and nothing warns you.
+If Tailscale is installed, `ops/control-runner.sh`, the script that starts the Banter server, already serves Banter's port over `https` every time it starts, whatever the registry says. If that fails, for example because Tailscale isn't running or your tailnet lacks HTTPS certificates, Banter still starts on `http` only, and the script logs a warning with Tailscale's error.
 
 1. Check it's served: run `tailscale serve status`. Banter's port (4200 unless you changed it) should show with your machine's `ts.net` name. If it doesn't, check that MagicDNS and HTTPS certificates are on, then restart Banter.
 

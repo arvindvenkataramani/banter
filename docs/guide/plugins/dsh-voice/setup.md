@@ -44,7 +44,7 @@ Each [Banter release](https://github.com/arvindvenkataramani/banter/releases) in
 
 ### The Banter server URL
 
-This is the address you open Banter at. [The install script](../../install.md#step-1-install-banter) prints it when it finishes: `http://localhost:4200` unless you changed the port. Use it in the install command above.
+This is the address you open Banter at. [The install script](../../install.md#step-1-install-banter) prints it when it finishes: `http://localhost:4200` unless you changed the port. Use it in the install command above. The install script asks for an OpenClaw gateway; you don't need one for dsh, so press Enter to skip it.
 
 ### What install writes
 
